@@ -22,9 +22,10 @@ export default function AccountDetails() {
           </div>
         ))}
       </dl>
-      <Link href="/orders" className="mt-6 inline-block text-sm font-medium text-accent">
-        See your orders
-      </Link>
+      <div className="mt-6 flex flex-wrap gap-6 text-sm font-medium text-accent">
+        <Link href="/orders">See your orders</Link>
+        <Link href="/preferences">Shopping preferences</Link>
+      </div>
     </div>
   );
 }

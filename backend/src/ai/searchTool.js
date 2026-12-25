@@ -51,6 +51,10 @@ export function searchToolDefinition(categories) {
           },
           minRamGb: { type: 'integer', description: 'Only if they need at least this much memory' },
           minStorageGb: { type: 'integer', description: 'Only if they need at least this much storage' },
+          ignoreSaved: {
+            type: 'boolean',
+            description: 'True only if they say to ignore their saved preferences, or any budget or brand is fine',
+          },
         },
       },
     },
@@ -69,6 +73,7 @@ const argumentsSchema = z.object({
   type: z.enum(TYPES).optional().catch(undefined),
   minRamGb: price,
   minStorageGb: price,
+  ignoreSaved: z.boolean().optional().catch(undefined),
 });
 
 export function readSearchArguments(json, categories) {
@@ -125,6 +130,9 @@ export async function searchProducts(args) {
   if (args.category) {
     const category = await Category.findOne({ slug: args.category });
     base.category = category?._id ?? null;
+  } else if (args.savedCategories) {
+    const saved = await Category.find({ slug: { $in: args.savedCategories } });
+    base.category = { $in: saved.map((c) => c._id) };
   }
   if (args.type) {
     const pattern = new RegExp(args.type, 'i');

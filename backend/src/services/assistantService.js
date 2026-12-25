@@ -10,10 +10,12 @@ import { Category } from '../models/Category.js';
 import { Conversation } from '../models/Conversation.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
+import { applyPreferences } from './applyPreferences.js';
 import * as cartActions from './cartActionService.js';
 import * as cartService from './cartService.js';
 import { explainComparison } from './compareService.js';
 import { answerQuestion } from './knowledgeService.js';
+import { getPreferences } from './preferenceService.js';
 import { resolveProduct } from './productMatchService.js';
 
 const STORED_MESSAGES = 40;
@@ -234,14 +236,22 @@ async function answerMessage(userId, history, text) {
   }
 
   const args = readSearchArguments(call.function.arguments, categories);
-  const search = await searchProducts(args);
-  const searched = describeSearch(args, categories);
+  const saved = await getPreferences(userId);
+  const { criteria, relaxed, used, filterNames = [] } = applyPreferences(args, saved);
+  let search = await searchProducts(criteria);
+  // A saved budget or category must not leave the customer with nothing.
+  if (search.nothingMatched && filterNames.length) search = await searchProducts(relaxed);
+  else used.push(...filterNames);
+
+  const fromSaved = used.length ? ` · from your preferences: ${used.join(', ')}` : '';
+  const searched = describeSearch(args, categories) + fromSaved;
   const found = search.results ?? search.alternatives;
   if (!found.length) {
     return { text: 'I could not find anything like that in the store.', searched, picks: [] };
   }
 
-  const { reply, picks } = await explain(history, text, args, search);
+  const lookingFor = used.length ? { ...args, fromSavedPreferences: used } : args;
+  const { reply, picks } = await explain(history, text, lookingFor, search);
   const reasons = new Map(picks.map((pick) => [pick.id, pick.reason]));
   const products = await Product.find({ slug: { $in: found.map((item) => item.id) } });
   const idBySlug = new Map(products.map((product) => [product.slug, product._id]));

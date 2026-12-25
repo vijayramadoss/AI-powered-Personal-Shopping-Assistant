@@ -38,3 +38,9 @@ test('only parts that apply are counted', () => {
   const [best] = rank('accessories', { usage: ['programming'] });
   assert.ok(!best.factors.some((f) => f.label === 'Specs for that use'));
 });
+
+test('a saved brand raises the score without hiding others', () => {
+  const ranked = rank('laptops', { savedBrands: ['Kestrel'] });
+  assert.equal(ranked[0].product.brand, 'Kestrel');
+  assert.equal(ranked.length, inCategory('laptops').length);
+});

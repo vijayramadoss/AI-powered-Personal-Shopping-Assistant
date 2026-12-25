@@ -15,6 +15,7 @@ const LABELS = {
   priorities: 'What matters to you',
   rating: 'Customer ratings',
   budget: 'Price within budget',
+  brand: 'A brand you prefer',
 };
 
 const clamp = (value) => Math.min(1, Math.max(0, value));
@@ -49,7 +50,7 @@ function cheapness(product, peers) {
   return position(product.price, peers.map((p) => p.price), true);
 }
 
-function parts(product, peers, { usage = [], priorities = [], maxPrice }) {
+function parts(product, peers, { usage = [], priorities = [], maxPrice, savedBrands }) {
   const result = {};
 
   const uses = usage.filter((tag) => tag !== 'budget');
@@ -78,6 +79,8 @@ function parts(product, peers, { usage = [], priorities = [], maxPrice }) {
 
   // Half marks for fitting at all, more the further under the limit.
   if (maxPrice) result.budget = product.price <= maxPrice ? 1 - product.price / maxPrice / 2 : 0;
+
+  if (savedBrands?.length) result.brand = savedBrands.includes(product.brand) ? 1 : 0;
 
   return result;
 }

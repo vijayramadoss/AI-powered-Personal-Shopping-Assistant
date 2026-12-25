@@ -73,3 +73,9 @@ export const assistantApi = {
   send: (message) => request("/assistant/messages", { method: "POST", body: { message } }),
   clear: () => request("/assistant", { method: "DELETE" }),
 };
+
+export const preferenceApi = {
+  get: () => request("/preferences"),
+  save: (preferences) => request("/preferences", { method: "PUT", body: preferences }),
+  remove: () => request("/preferences", { method: "DELETE" }),
+};

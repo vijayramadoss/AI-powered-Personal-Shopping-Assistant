@@ -8,6 +8,7 @@ export const WEIGHTS = {
   specs: 25, // do its specs suit that use?
   rating: 12, // customer ratings
   budget: 8, // money left over from their budget
+  brand: 10, // a brand they saved as a preference
 };
 
 // Things that can be measured. "keys" are spec names from specs.js; a measure is

@@ -122,6 +122,13 @@ export default function Chat({ open, onOpenProduct }) {
                 </li>
               ))}
             </ul>
+            <p className="mt-4 text-muted">
+              You can also save your{" "}
+              <Link href="/preferences" onClick={onOpenProduct} className="underline">
+                shopping preferences
+              </Link>
+              .
+            </p>
           </div>
         )}
 

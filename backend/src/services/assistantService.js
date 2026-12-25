@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CART_CHANGES, cartToolDefinitions, readCartArguments } from '../ai/cartTools.js';
 import { chatCompletion } from '../ai/client.js';
 import { compareToolDefinition, readCompareArguments } from '../ai/compareTool.js';
 import { answerPrompt, understandPrompt } from '../ai/prompts.js';
@@ -9,8 +10,11 @@ import { Category } from '../models/Category.js';
 import { Conversation } from '../models/Conversation.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
+import * as cartActions from './cartActionService.js';
+import * as cartService from './cartService.js';
 import { explainComparison } from './compareService.js';
 import { answerQuestion } from './knowledgeService.js';
+import { resolveProduct } from './productMatchService.js';
 
 const STORED_MESSAGES = 40;
 const SENT_MESSAGES = 8; // earlier messages the model sees
@@ -65,8 +69,13 @@ function toCard({ product, reason, score, factors }) {
   };
 }
 
-function toMessage(message) {
+function toMessage(message, pending) {
+  // Buttons are shown only for the change that is still waiting.
+  const waiting =
+    pending && message.actionId === pending.id && !cartActions.isExpired(pending);
   return {
+    action: waiting ? { id: pending.id, label: pending.label } : null,
+    cartLink: Boolean(message.cartLink),
     id: message.id,
     role: message.role,
     text: message.text,
@@ -164,9 +173,8 @@ async function answerComparison({ productIds, useCase }) {
 
 // A question about a product or the store, answered from the documents.
 async function answerFromDocuments({ productId, question }, text) {
-  const product = productId
-    ? await Product.findOne({ slug: productId }).populate('category')
-    : null;
+  // A misspelled name is fine here too.
+  const product = productId ? ((await resolveProduct(productId)).product ?? null) : null;
   const { answer, sources } = await answerQuestion(product, question ?? text);
   return {
     text: answer,
@@ -177,17 +185,41 @@ async function answerFromDocuments({ productId, question }, text) {
 }
 
 // Step 1: the model either asks for a search or replies directly.
-async function answerMessage(history, text) {
+async function answerMessage(userId, history, text) {
+  const cart = await cartService.getCart(userId);
   const categories = await Category.find().sort({ sortOrder: 1 });
+  // Names let the model recognise a product even when it is typed wrongly.
+  const catalogue = await Product.find({}, 'name slug').limit(150);
   const message = await chatCompletion({
     messages: [
-      { role: 'system', content: understandPrompt(categories) },
+      { role: 'system', content: understandPrompt(categories, cart.items, catalogue) },
       ...history,
       { role: 'user', content: text },
     ],
-    tools: [searchToolDefinition(categories), compareToolDefinition, questionToolDefinition],
+    tools: [
+      searchToolDefinition(categories),
+      compareToolDefinition,
+      questionToolDefinition,
+      ...cartToolDefinitions,
+    ],
     tool_choice: 'auto',
   });
+
+  const changes = message.tool_calls?.filter((c) => CART_CHANGES.includes(c.function?.name)) ?? [];
+  if (changes.length) {
+    const [first] = changes;
+    const args = readCartArguments(first.function.arguments);
+    const answer = await cartActions.proposeChange(userId, first.function.name, args);
+    if (changes.length > 1) answer.text += ' I make one change at a time, so ask for the next one after this.';
+    return answer;
+  }
+
+  if (message.tool_calls?.some((c) => c.function?.name === 'get_cart')) {
+    return cartActions.cartSummary(userId);
+  }
+
+  const details = message.tool_calls?.find((c) => c.function?.name === 'get_product_details');
+  if (details) return cartActions.productDetails(readCartArguments(details.function.arguments));
 
   const compare = message.tool_calls?.find((c) => c.function?.name === 'compare_products');
   if (compare) return answerComparison(readCompareArguments(compare.function.arguments));
@@ -230,18 +262,22 @@ async function answerMessage(history, text) {
 
 export async function getMessages(userId) {
   const conversation = await loadConversation(userId);
-  return conversation?.messages.map(toMessage) ?? [];
+  return (
+    conversation?.messages.map((message) => toMessage(message, conversation.pendingAction)) ?? []
+  );
 }
 
 // Nothing is saved unless the assistant answers, so "Try again" never duplicates.
 export async function sendMessage(userId, text) {
   const conversation = await loadConversation(userId);
   const history = toHistory(conversation?.messages ?? []);
-  const answer = await answerMessage(history, text);
+  const { pendingAction, ...answer } = await answerMessage(userId, history, text);
 
   await Conversation.updateOne(
     { user: userId },
     {
+      // A new proposal replaces any earlier one that was not answered.
+      ...(pendingAction && { $set: { pendingAction } }),
       $push: {
         messages: {
           $each: [
@@ -255,6 +291,16 @@ export async function sendMessage(userId, text) {
     { upsert: true, runValidators: true }
   );
 
+  return getMessages(userId);
+}
+
+export async function confirmAction(userId, actionId) {
+  await cartActions.confirm(userId, actionId);
+  return getMessages(userId);
+}
+
+export async function cancelAction(userId, actionId) {
+  await cartActions.cancel(userId, actionId);
   return getMessages(userId);
 }
 

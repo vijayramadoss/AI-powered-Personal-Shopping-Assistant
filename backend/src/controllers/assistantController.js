@@ -23,3 +23,13 @@ export async function compare(req, res) {
 export async function ask(req, res) {
   res.json(await knowledgeService.askAboutProduct(req.body.product, req.body.question));
 }
+
+export async function confirmAction(req, res) {
+  const messages = await assistantService.confirmAction(req.user.id, req.params.actionId);
+  res.json({ messages });
+}
+
+export async function cancelAction(req, res) {
+  const messages = await assistantService.cancelAction(req.user.id, req.params.actionId);
+  res.json({ messages });
+}

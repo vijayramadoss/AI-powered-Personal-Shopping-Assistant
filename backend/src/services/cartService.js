@@ -1,5 +1,4 @@
-// Every cart rule lives here. The API uses it now and the assistant's tools will
-// use the same functions in Feature 8.
+// Every cart rule lives here. The API and the assistant's cart tools both use it.
 import mongoose from 'mongoose';
 import { Cart, MAX_PER_ITEM } from '../models/Cart.js';
 import { Product } from '../models/Product.js';
@@ -24,7 +23,7 @@ async function findProduct(productId) {
   return product;
 }
 
-function checkStock(product, quantity) {
+export function checkStock(product, quantity) {
   if (product.stock === 0) throw new AppError(409, `${product.name} is out of stock`);
   if (quantity > MAX_PER_ITEM) {
     throw new AppError(409, `You can buy up to ${MAX_PER_ITEM} of one product`);

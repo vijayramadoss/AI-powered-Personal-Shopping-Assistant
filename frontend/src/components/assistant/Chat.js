@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
+import { useCart } from "@/context/CartContext";
 import { assistantApi } from "@/lib/api";
+import CartConfirm from "./CartConfirm";
 import CompareLink from "./CompareLink";
 import RecommendedProduct from "./RecommendedProduct";
 
@@ -19,6 +22,8 @@ export default function Chat({ open, onOpenProduct }) {
   const [error, setError] = useState(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
+  const [answering, setAnswering] = useState(false); // confirming or cancelling
+  const { reload: reloadCart } = useCart();
 
   const load = useCallback(async () => {
     try {
@@ -58,6 +63,22 @@ export default function Chat({ open, onOpenProduct }) {
       setError({ message: caught.fields?.message ?? caught.message, retry: text });
     } finally {
       setPending(null);
+    }
+  }
+
+  // The only way the assistant's cart proposals are ever carried out.
+  async function answerAction(actionId, confirmed) {
+    setAnswering(true);
+    setError(null);
+    try {
+      const data = await assistantApi[confirmed ? "confirm" : "cancel"](actionId);
+      setMessages(data.messages);
+    } catch (caught) {
+      await load(); // drops buttons that no longer apply
+      setError({ message: caught.message });
+    } finally {
+      setAnswering(false);
+      if (confirmed) reloadCart(); // updates the number in the header
     }
   }
 
@@ -122,6 +143,20 @@ export default function Chat({ open, onOpenProduct }) {
                 </ul>
               )}
               <CompareLink products={message.products} onOpen={onOpenProduct} />
+              {message.action && (
+                <CartConfirm
+                  label={message.action.label}
+                  busy={answering || busy}
+                  onAnswer={(confirmed) => answerAction(message.action.id, confirmed)}
+                />
+              )}
+              {message.cartLink && (
+                <p className="mt-2">
+                  <Link href="/cart" onClick={onOpenProduct} className="text-accent underline">
+                    Open your cart
+                  </Link>
+                </p>
+              )}
             </div>
           ),
         )}

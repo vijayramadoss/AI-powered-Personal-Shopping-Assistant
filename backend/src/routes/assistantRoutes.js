@@ -17,6 +17,8 @@ router.post(
 );
 router.post('/compare', assistantLimiter, validateBody(compareSchema), assistantController.compare);
 router.post('/ask', assistantLimiter, validateBody(askSchema), assistantController.ask);
+router.post('/actions/:actionId/confirm', assistantController.confirmAction);
+router.post('/actions/:actionId/cancel', assistantController.cancelAction);
 router.delete('/', assistantController.clearConversation);
 
 export default router;

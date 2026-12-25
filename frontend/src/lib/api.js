@@ -61,6 +61,10 @@ export const productApi = {
 };
 
 export const assistantApi = {
+  confirm: (actionId) =>
+    request(`/assistant/actions/${encodeURIComponent(actionId)}/confirm`, { method: "POST" }),
+  cancel: (actionId) =>
+    request(`/assistant/actions/${encodeURIComponent(actionId)}/cancel`, { method: "POST" }),
   ask: (product, question) =>
     request("/assistant/ask", { method: "POST", body: { product, question } }),
   explain: (products, useCase) =>

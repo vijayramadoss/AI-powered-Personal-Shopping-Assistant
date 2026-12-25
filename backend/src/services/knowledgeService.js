@@ -107,6 +107,32 @@ async function findPassages(question, scopes) {
   ]);
 }
 
+// Semantic search for products: whose description is closest in meaning?
+// Gives an empty list if search is unavailable, since it is only a helper.
+export async function similarProducts(query, slugs, limit) {
+  try {
+    const [queryVector] = await createEmbeddings([query]);
+    const found = await DocumentChunk.aggregate([
+      {
+        $vectorSearch: {
+          index: VECTOR_INDEX,
+          path: 'embedding',
+          queryVector,
+          filter: { scope: { $in: slugs } },
+          numCandidates: 100,
+          limit: limit * 4,
+        },
+      },
+      { $project: { _id: 0, scope: 1 } },
+    ]);
+    // Several passages can belong to one product.
+    return [...new Set(found.map((chunk) => chunk.scope))].slice(0, limit);
+  } catch (error) {
+    console.error('Similar product search failed:', error.message);
+    return [];
+  }
+}
+
 const answerSchema = {
   type: 'object',
   properties: {

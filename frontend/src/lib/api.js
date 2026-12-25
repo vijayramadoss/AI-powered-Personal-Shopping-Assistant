@@ -1,0 +1,62 @@
+// The only file that talks to the backend.
+export class ApiError extends Error {
+  constructor(status, message, fields = {}) {
+    super(message);
+    this.status = status;
+    this.fields = fields;
+  }
+}
+
+async function request(path, { method = "GET", body } = {}) {
+  let response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers: body ? { "Content-Type": "application/json" } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "We could not reach the store. Check your connection and try again.");
+  }
+
+  if (response.status === 204) return null;
+
+  // If Express is not running, Next.js answers with plain text instead of JSON.
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) {
+    throw new ApiError(
+      response.status,
+      data?.message ?? "The store is not responding. Please try again shortly.",
+      data?.fields,
+    );
+  }
+  return data;
+}
+
+export const authApi = {
+  register: (details) => request("/auth/register", { method: "POST", body: details }),
+  login: (details) => request("/auth/login", { method: "POST", body: details }),
+  logout: () => request("/auth/logout", { method: "POST" }),
+  getCurrentUser: () => request("/auth/me"),
+};
+
+export const cartApi = {
+  get: () => request("/cart"),
+  add: (productId, quantity = 1) =>
+    request("/cart/items", { method: "POST", body: { productId, quantity } }),
+  update: (productId, quantity) =>
+    request(`/cart/items/${productId}`, { method: "PATCH", body: { quantity } }),
+  remove: (productId) => request(`/cart/items/${productId}`, { method: "DELETE" }),
+};
+
+export const orderApi = {
+  place: (details) => request("/orders", { method: "POST", body: details }),
+  list: () => request("/orders"),
+  get: (id) => request(`/orders/${encodeURIComponent(id)}`),
+};
+
+export const assistantApi = {
+  getMessages: () => request("/assistant"),
+  send: (message) => request("/assistant/messages", { method: "POST", body: { message } }),
+  clear: () => request("/assistant", { method: "DELETE" }),
+};

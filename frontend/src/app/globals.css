@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* The whole palette lives here. Use bg-accent, text-muted, border-line and so on. */
+@theme inline {
+  --color-ink: #1c1f1d;
+  --color-muted: #5f6662;
+  --color-line: #dfe3e0;
+  --color-surface: #f6f7f6;
+  --color-accent: #1f5c43;
+  --color-accent-dark: #174733;
+  --color-danger: #b3261e;
+  --font-sans: var(--font-geist-sans);
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+}

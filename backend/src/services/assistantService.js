@@ -1,0 +1,201 @@
+import { z } from 'zod';
+import { chatCompletion } from '../ai/client.js';
+import { answerPrompt, understandPrompt } from '../ai/prompts.js';
+import { readSearchArguments, searchProducts, searchToolDefinition } from '../ai/searchTool.js';
+import { Category } from '../models/Category.js';
+import { Conversation } from '../models/Conversation.js';
+import { Product } from '../models/Product.js';
+
+const STORED_MESSAGES = 40;
+const SENT_MESSAGES = 8; // earlier messages the model sees
+const MAX_PICKS = 3;
+
+const rupees = (value) => `₹${value.toLocaleString('en-IN')}`;
+
+const answerSchema = {
+  type: 'object',
+  properties: {
+    reply: { type: 'string' },
+    picks: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { id: { type: 'string' }, reason: { type: 'string' } },
+        required: ['id', 'reason'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['reply', 'picks'],
+  additionalProperties: false,
+};
+
+const answerShape = z.object({
+  reply: z.string().trim().min(1),
+  picks: z.array(z.object({ id: z.string(), reason: z.string() })),
+});
+
+function loadConversation(userId) {
+  return Conversation.findOne({ user: userId }).populate('messages.picks.product');
+}
+
+// Product cards are built from the database, never from the model's text.
+function toCard({ product, reason }) {
+  return {
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    price: product.price,
+    rating: product.rating,
+    ratingCount: product.ratingCount,
+    image: product.image,
+    inStock: product.stock > 0,
+    reason,
+  };
+}
+
+function toMessage(message) {
+  return {
+    id: message.id,
+    role: message.role,
+    text: message.text,
+    searched: message.searched,
+    // A product deleted by an admin simply drops out.
+    products: message.picks.filter((pick) => pick.product).map(toCard),
+  };
+}
+
+// Earlier turns, including what was shown, so "the second one" makes sense.
+function toHistory(messages) {
+  return messages.slice(-SENT_MESSAGES).map((message) => {
+    const shown = message.picks
+      .filter((pick) => pick.product)
+      .map((pick) => `${pick.product.name} (${rupees(pick.product.price)})`);
+    const note = shown.length ? `\n[Products shown: ${shown.join('; ')}]` : '';
+    return { role: message.role, content: message.text + note };
+  });
+}
+
+function describeSearch(args, categories) {
+  const parts = [categories.find((c) => c.slug === args.category)?.name ?? 'All products'];
+  if (args.brand) parts.push(args.brand);
+  if (args.minPrice) parts.push(`from ${rupees(args.minPrice)}`);
+  if (args.maxPrice) parts.push(`up to ${rupees(args.maxPrice)}`);
+  if (args.usage.length) parts.push(args.usage.join(', '));
+  return parts.join(' · ');
+}
+
+// Step 2: the model explains the results. Its choices are checked against them.
+async function explain(history, text, args, search) {
+  const found = search.results ?? search.alternatives;
+  const content = `Customer message: ${text}
+
+What they are looking for: ${JSON.stringify(args)}
+
+Search results (JSON):
+${JSON.stringify(search)}`;
+
+  const message = await chatCompletion({
+    messages: [
+      { role: 'system', content: answerPrompt },
+      ...history,
+      { role: 'user', content },
+    ],
+    response_format: {
+      type: 'json_schema',
+      json_schema: { name: 'recommendation', strict: true, schema: answerSchema },
+    },
+  });
+
+  let answer;
+  try {
+    answer = answerShape.parse(JSON.parse(message.content));
+  } catch {
+    // The search worked, so show its results even if the explanation did not.
+    console.error('AI answer did not match the expected format');
+    return {
+      reply: search.nothingMatched
+        ? 'Nothing matched exactly. These are the closest products I found.'
+        : 'These are the highest rated products that match.',
+      picks: found.slice(0, MAX_PICKS).map((item) => ({ id: item.id, reason: '' })),
+    };
+  }
+
+  // Drop ids that were not in the results, and repeats.
+  const allowed = new Set(found.map((item) => item.id));
+  const picks = answer.picks.filter((pick) => allowed.delete(pick.id)).slice(0, MAX_PICKS);
+  return { reply: answer.reply, picks };
+}
+
+// Step 1: the model either asks for a search or replies directly.
+async function answerMessage(history, text) {
+  const categories = await Category.find().sort({ sortOrder: 1 });
+  const message = await chatCompletion({
+    messages: [
+      { role: 'system', content: understandPrompt(categories) },
+      ...history,
+      { role: 'user', content: text },
+    ],
+    tools: [searchToolDefinition(categories)],
+    tool_choice: 'auto',
+  });
+
+  const call = message.tool_calls?.find((c) => c.function?.name === 'search_products');
+  if (!call) {
+    const reply = message.content?.trim() || 'Could you tell me a bit more about what you need?';
+    return { text: reply, searched: '', picks: [] };
+  }
+
+  const args = readSearchArguments(call.function.arguments, categories);
+  const search = await searchProducts(args);
+  const searched = describeSearch(args, categories);
+  if (!(search.results ?? search.alternatives).length) {
+    return { text: 'I could not find anything like that in the store.', searched, picks: [] };
+  }
+
+  const { reply, picks } = await explain(history, text, args, search);
+  const products = await Product.find({ slug: { $in: picks.map((pick) => pick.id) } });
+  const idBySlug = new Map(products.map((product) => [product.slug, product._id]));
+
+  return {
+    text: reply,
+    searched,
+    picks: picks
+      .filter((pick) => idBySlug.has(pick.id))
+      .map((pick) => ({ product: idBySlug.get(pick.id), reason: pick.reason.slice(0, 500) })),
+  };
+}
+
+export async function getMessages(userId) {
+  const conversation = await loadConversation(userId);
+  return conversation?.messages.map(toMessage) ?? [];
+}
+
+// Nothing is saved unless the assistant answers, so "Try again" never duplicates.
+export async function sendMessage(userId, text) {
+  const conversation = await loadConversation(userId);
+  const history = toHistory(conversation?.messages ?? []);
+  const answer = await answerMessage(history, text);
+
+  await Conversation.updateOne(
+    { user: userId },
+    {
+      $push: {
+        messages: {
+          $each: [
+            { role: 'user', text },
+            { role: 'assistant', ...answer, text: answer.text.slice(0, 2000) },
+          ],
+          $slice: -STORED_MESSAGES,
+        },
+      },
+    },
+    { upsert: true, runValidators: true }
+  );
+
+  return getMessages(userId);
+}
+
+export async function clearConversation(userId) {
+  await Conversation.deleteOne({ user: userId });
+}

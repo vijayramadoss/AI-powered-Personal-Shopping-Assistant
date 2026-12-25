@@ -60,7 +60,7 @@ export function describeSpecs(categorySlug, specs = {}) {
     let display = 'Not specified';
     if (value !== undefined && value !== null) {
       if (type === 'boolean') display = value ? 'Yes' : 'No';
-      else display = unit ? `${value} ${unit}` : String(value);
+      else display = unit ? `${value} ${value === 1 && unit === 'years' ? 'year' : unit}` : String(value);
     }
     return { key, label, value: value ?? null, display };
   });

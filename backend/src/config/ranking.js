@@ -67,3 +67,17 @@ export const PRIORITIES = {
 // A 5.0 from three people should not beat a 4.6 from four hundred, so every
 // product starts with this many imaginary ratings of this value.
 export const RATING_PRIOR = { rating: 4, count: 50, lowest: 3.5, highest: 4.7 };
+
+// Specs where one number is clearly better, for marking the comparison table.
+// Screen size is left out: bigger is a matter of taste.
+export const BETTER_SPECS = {
+  ramGb: 'higher',
+  storageGb: 'higher',
+  batteryHours: 'higher',
+  batteryMah: 'higher',
+  batteryDays: 'higher',
+  cameraMp: 'higher',
+  warrantyYears: 'higher',
+  weightKg: 'lower',
+  weightG: 'lower',
+};

@@ -1,11 +1,14 @@
 import { z } from 'zod';
 import { chatCompletion } from '../ai/client.js';
+import { compareToolDefinition, readCompareArguments } from '../ai/compareTool.js';
 import { answerPrompt, understandPrompt } from '../ai/prompts.js';
 import { readSearchArguments, searchProducts, searchToolDefinition } from '../ai/searchTool.js';
 import { PRIORITIES } from '../config/ranking.js';
 import { Category } from '../models/Category.js';
 import { Conversation } from '../models/Conversation.js';
 import { Product } from '../models/Product.js';
+import { AppError } from '../utils/AppError.js';
+import { explainComparison } from './compareService.js';
 
 const STORED_MESSAGES = 40;
 const SENT_MESSAGES = 8; // earlier messages the model sees
@@ -46,6 +49,8 @@ function toCard({ product, reason, score, factors }) {
     name: product.name,
     slug: product.slug,
     price: product.price,
+    // The page offers a comparison only for products of one category.
+    categoryId: String(product.category),
     rating: product.rating,
     ratingCount: product.ratingCount,
     image: product.image,
@@ -74,7 +79,9 @@ function toHistory(messages) {
   return messages.slice(-SENT_MESSAGES).map((message) => {
     const shown = message.picks
       .filter((pick) => pick.product)
-      .map((pick) => `${pick.product.name} (${rupees(pick.product.price)})`);
+      .map(
+        (pick) => `${pick.product.name} (id: ${pick.product.slug}, ${rupees(pick.product.price)})`
+      );
     const note = shown.length ? `\n[Products shown: ${shown.join('; ')}]` : '';
     return { role: message.role, content: message.text + note };
   });
@@ -130,6 +137,28 @@ ${JSON.stringify(search)}`;
   }
 }
 
+// "Compare the first two": the same comparison the compare page uses.
+async function answerComparison({ productIds, useCase }) {
+  const cannot = (text) => ({ text, searched: '', picks: [] });
+  if (productIds.length < 2) return cannot('Which two or three products should I compare?');
+
+  let explanation;
+  try {
+    explanation = await explainComparison(productIds, useCase);
+  } catch (error) {
+    // Unknown products or mixed categories are worth telling the customer about.
+    if (error instanceof AppError && error.status < 429) return cannot(`${error.message}.`);
+    throw error;
+  }
+
+  const products = await Product.find({ slug: { $in: productIds } });
+  const picks = explanation.products.map((item) => ({
+    product: products.find((p) => p.slug === item.slug)._id,
+    reason: `${item.bestFor} Drawback: ${item.drawback}`.slice(0, 500),
+  }));
+  return { text: explanation.summary, searched: '', picks };
+}
+
 // Step 1: the model either asks for a search or replies directly.
 async function answerMessage(history, text) {
   const categories = await Category.find().sort({ sortOrder: 1 });
@@ -139,9 +168,12 @@ async function answerMessage(history, text) {
       ...history,
       { role: 'user', content: text },
     ],
-    tools: [searchToolDefinition(categories)],
+    tools: [searchToolDefinition(categories), compareToolDefinition],
     tool_choice: 'auto',
   });
+
+  const compare = message.tool_calls?.find((c) => c.function?.name === 'compare_products');
+  if (compare) return answerComparison(readCompareArguments(compare.function.arguments));
 
   const call = message.tool_calls?.find((c) => c.function?.name === 'search_products');
   if (!call) {

@@ -55,7 +55,14 @@ export const orderApi = {
   get: (id) => request(`/orders/${encodeURIComponent(id)}`),
 };
 
+export const productApi = {
+  list: (query) => request(`/products?${new URLSearchParams(query)}`),
+  compare: (slugs) => request(`/products/compare?p=${encodeURIComponent(slugs.join(","))}`),
+};
+
 export const assistantApi = {
+  explain: (products, useCase) =>
+    request("/assistant/compare", { method: "POST", body: { products, useCase } }),
   getMessages: () => request("/assistant"),
   send: (message) => request("/assistant/messages", { method: "POST", body: { message } }),
   clear: () => request("/assistant", { method: "DELETE" }),

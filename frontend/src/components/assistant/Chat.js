@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Button from "@/components/ui/Button";
 import { assistantApi } from "@/lib/api";
+import CompareLink from "./CompareLink";
 import RecommendedProduct from "./RecommendedProduct";
 
 const EXAMPLES = [
@@ -117,6 +118,7 @@ export default function Chat({ open, onOpenProduct }) {
                   ))}
                 </ul>
               )}
+              <CompareLink products={message.products} onOpen={onOpenProduct} />
             </div>
           ),
         )}

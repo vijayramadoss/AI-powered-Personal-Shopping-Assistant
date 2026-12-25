@@ -20,3 +20,14 @@ export const productListSchema = z
       minPrice === undefined || maxPrice === undefined || minPrice <= maxPrice,
     { path: ['maxPrice'], message: 'Maximum price must be at least the minimum price' }
   );
+
+export const MAX_COMPARED = 3;
+
+// "?p=slug-one,slug-two"
+export const compareQuerySchema = z.object({
+  p: z
+    .string('Choose a product to compare')
+    .max(300)
+    .transform((value) => [...new Set(value.toLowerCase().split(',').filter(Boolean))])
+    .pipe(z.array(slug).min(1, 'Choose a product to compare').max(MAX_COMPARED, 'Compare up to 3 products')),
+});

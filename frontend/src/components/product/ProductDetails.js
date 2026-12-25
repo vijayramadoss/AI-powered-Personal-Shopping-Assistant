@@ -51,6 +51,11 @@ export default async function ProductDetails({ params }) {
             {stockMessage(product.stock)}
           </p>
           <AddToCartButton product={{ id: product.id, slug: product.slug, inStock: product.inStock }} />
+          <p className="mt-3">
+            <Link href={`/compare?p=${product.slug}`} className="text-sm text-accent underline">
+              Compare with another product
+            </Link>
+          </p>
           <p className="mt-6 leading-relaxed">{product.description}</p>
           {product.usageTags.length > 0 && (
             <p className="mt-4 text-sm text-muted">Good for: {product.usageTags.join(", ")}</p>

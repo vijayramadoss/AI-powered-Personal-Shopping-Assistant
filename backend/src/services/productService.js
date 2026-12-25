@@ -3,6 +3,7 @@ import { Category } from '../models/Category.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
+import { correctQuery, nearestProductIds } from './spellingService.js';
 
 // _id breaks ties, so a product never appears on two pages.
 const SORTS = {
@@ -73,8 +74,9 @@ async function searchConditions(q) {
   });
 }
 
-export async function listProducts({ q, category, minPrice, maxPrice, sort, page, limit }) {
+async function runSearch({ q, category, minPrice, maxPrice, sort, page, limit }, ids) {
   const conditions = q ? await searchConditions(q) : [];
+  if (ids) conditions.push({ _id: { $in: ids } });
 
   if (category) {
     const found = await Category.findOne({ slug: category });
@@ -96,6 +98,26 @@ export async function listProducts({ q, category, minPrice, maxPrice, sort, page
   ]);
 
   return { products: products.map(toSummary), total, page, pages: Math.ceil(total / limit) };
+}
+
+// If nothing matches as typed, the spelling is corrected. Failing that, the
+// nearest names are shown. The answer says which happened.
+export async function listProducts(filters) {
+  const exact = await runSearch(filters);
+  if (exact.total || !filters.q) return exact;
+
+  const corrected = await correctQuery(filters.q);
+  if (corrected.toLowerCase() !== filters.q.toLowerCase()) {
+    const result = await runSearch({ ...filters, q: corrected });
+    if (result.total) return { ...result, correctedQuery: corrected };
+  }
+
+  const ids = await nearestProductIds(filters.q);
+  if (ids.length) {
+    const result = await runSearch({ ...filters, q: undefined }, ids);
+    if (result.total) return { ...result, nearest: true };
+  }
+  return exact;
 }
 
 export async function getProductBySlug(slug) {

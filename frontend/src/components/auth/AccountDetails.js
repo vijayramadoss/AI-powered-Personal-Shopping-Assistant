@@ -25,6 +25,7 @@ export default function AccountDetails() {
       <div className="mt-6 flex flex-wrap gap-6 text-sm font-medium text-accent">
         <Link href="/orders">See your orders</Link>
         <Link href="/preferences">Shopping preferences</Link>
+        {user.role === "admin" && <Link href="/admin">Store admin</Link>}
       </div>
     </div>
   );

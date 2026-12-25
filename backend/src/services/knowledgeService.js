@@ -61,11 +61,11 @@ const hashOf = (chunk) =>
     .update([env.ai.embeddingModel, chunk.scope, chunk.title, chunk.text].join('\n'))
     .digest('hex');
 
-// Embeds only what is new or changed. "embed" can be replaced to add retries.
-export async function indexDocuments(embed = createEmbeddings) {
-  const chunks = await allChunks();
+// Embeds the passages that are new or changed, and drops the ones in "within"
+// that no longer exist.
+async function syncChunks(chunks, within, embed) {
   const stored = new Map(
-    (await DocumentChunk.find({}, 'key hash')).map((chunk) => [chunk.key, chunk.hash])
+    (await DocumentChunk.find(within, 'key hash')).map((chunk) => [chunk.key, chunk.hash])
   );
   const changed = chunks.filter((chunk) => stored.get(chunk.key) !== hashOf(chunk));
 
@@ -84,9 +84,29 @@ export async function indexDocuments(embed = createEmbeddings) {
   }
 
   const { deletedCount } = await DocumentChunk.deleteMany({
+    ...within,
     key: { $nin: chunks.map((chunk) => chunk.key) },
   });
   return { total: chunks.length, embedded: changed.length, removed: deletedCount };
+}
+
+// Everything. "embed" can be replaced to add retries.
+export async function indexDocuments(embed = createEmbeddings) {
+  return syncChunks(await allChunks(), {}, embed);
+}
+
+// One product, after an admin adds or edits it, so questions are answered from
+// the new text. A failure is only logged: "npm run index-docs" can repair it.
+export async function refreshProductIndex(productId) {
+  if (!env.ai.apiKey) return;
+  try {
+    const product = await Product.findById(productId).populate('category');
+    if (product) {
+      await syncChunks(productChunks(product), { scope: product.slug }, createEmbeddings);
+    }
+  } catch (error) {
+    console.error('Could not update the search index:', error.message);
+  }
 }
 
 // Atlas Vector Search: the passages whose embeddings are closest to the question's.

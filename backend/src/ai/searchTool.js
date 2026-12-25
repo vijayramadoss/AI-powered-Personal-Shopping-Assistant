@@ -30,6 +30,11 @@ export function searchToolDefinition(categories) {
       parameters: {
         type: 'object',
         properties: {
+          productName: {
+            type: 'string',
+            description:
+              'A particular product the customer named, exactly as they typed it, even if misspelled or unknown. Leave out when they describe what they want.',
+          },
           category: { type: 'string', enum: categories.map((c) => c.slug) },
           minPrice: { type: 'integer', description: 'Lowest price in rupees' },
           maxPrice: { type: 'integer', description: 'Budget: highest price in rupees' },
@@ -64,6 +69,7 @@ export function searchToolDefinition(categories) {
 // The model's arguments are untrusted input. A bad value is dropped, not used.
 const price = z.coerce.number().int().positive().max(10_000_000).optional().catch(undefined);
 const argumentsSchema = z.object({
+  productName: z.string().trim().min(2).max(80).optional().catch(undefined),
   category: z.string().optional().catch(undefined),
   minPrice: price,
   maxPrice: price,

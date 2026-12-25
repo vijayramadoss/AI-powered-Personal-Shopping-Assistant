@@ -16,7 +16,8 @@ import * as cartService from './cartService.js';
 import { explainComparison } from './compareService.js';
 import { answerQuestion } from './knowledgeService.js';
 import { getPreferences } from './preferenceService.js';
-import { resolveProduct } from './productMatchService.js';
+import { findMention, resolveProduct } from './productMatchService.js';
+import { correctQuery } from './spellingService.js';
 
 const STORED_MESSAGES = 40;
 const SENT_MESSAGES = 8; // earlier messages the model sees
@@ -156,16 +157,24 @@ async function answerComparison({ productIds, useCase }) {
   const cannot = (text) => ({ text, searched: '', picks: [] });
   if (productIds.length < 2) return cannot('Which two or three products should I compare?');
 
+  // Names may be misspelled here too.
+  const found = [];
+  for (const typed of productIds) {
+    const { product, suggestions } = await resolveProduct(typed, { byMeaning: false });
+    if (!product) return cartActions.notSure(suggestions);
+    found.push(product.slug);
+  }
+
   let explanation;
   try {
-    explanation = await explainComparison(productIds, useCase);
+    explanation = await explainComparison(found, useCase);
   } catch (error) {
     // Unknown products or mixed categories are worth telling the customer about.
     if (error instanceof AppError && error.status < 429) return cannot(`${error.message}.`);
     throw error;
   }
 
-  const products = await Product.find({ slug: { $in: productIds } });
+  const products = await Product.find({ slug: { $in: found } });
   const picks = explanation.products.map((item) => ({
     product: products.find((p) => p.slug === item.slug)._id,
     reason: `${item.bestFor} Drawback: ${item.drawback}`.slice(0, 500),
@@ -174,16 +183,37 @@ async function answerComparison({ productIds, useCase }) {
 }
 
 // A question about a product or the store, answered from the documents.
-async function answerFromDocuments({ productId, question }, text) {
-  // A misspelled name is fine here too.
-  const product = productId ? ((await resolveProduct(productId)).product ?? null) : null;
-  const { answer, sources } = await answerQuestion(product, question ?? text);
+async function answerAbout(product, question) {
+  const { answer, sources } = await answerQuestion(product, question);
   return {
     text: answer,
     searched: '',
     sources,
     picks: product ? [{ product: product._id }] : [],
   };
+}
+
+// For a product the customer named. A misspelling is corrected and said so; if
+// it is not clear which product is meant, ask. Null when nothing is alike.
+async function answerNamed(typed, question) {
+  const { product, corrected, suggestions } = await resolveProduct(typed, { byMeaning: false });
+  if (!product) return suggestions.length ? cartActions.notSure(suggestions) : null;
+
+  const answer = await answerAbout(product, question);
+  answer.text = cartActions.understood(typed, product, corrected) + answer.text;
+  return answer;
+}
+
+async function answerFromDocuments({ productId, question }, text) {
+  if (!productId) return answerAbout(null, question ?? text);
+  return (await answerNamed(productId, question ?? text)) ?? cartActions.notSure([]);
+}
+
+// Has the customer said anything a search could go on?
+function describesSomething(args) {
+  const { category, brand, minPrice, maxPrice, type, minRamGb, minStorageGb } = args;
+  const given = [category, brand, minPrice, maxPrice, type, minRamGb, minStorageGb];
+  return given.some(Boolean) || args.usage.length > 0 || args.priorities.length > 0;
 }
 
 // Step 1: the model either asks for a search or replies directly.
@@ -230,12 +260,32 @@ async function answerMessage(userId, history, text) {
   if (ask) return answerFromDocuments(readQuestionArguments(ask.function.arguments), text);
 
   const call = message.tool_calls?.find((c) => c.function?.name === 'search_products');
+  const args = call && readSearchArguments(call.function.arguments, categories);
+
+  // A search has nothing to say about a name, so a named product is looked up
+  // first. Without this, an unknown name would bring back unrelated products.
+  const bare = !args || !describesSomething(args);
+  const typed = args?.productName ?? (bare ? await findMention(text) : null);
+  if (typed) {
+    const named = await answerNamed(typed, text);
+    // With other things to search by, a doubtful name is not worth a question.
+    if (named && (bare || named.picks.length === 1)) return named;
+    if (bare && call) {
+      return {
+        text: `I could not find a product called "${typed}". Tell me what kind of product you are looking for, and I will suggest some.`,
+        searched: '',
+        picks: [],
+      };
+    }
+  }
+
   if (!call) {
     const reply = message.content?.trim() || 'Could you tell me a bit more about what you need?';
     return { text: reply, searched: '', picks: [] };
   }
 
-  const args = readSearchArguments(call.function.arguments, categories);
+  // "kestral" as a brand would otherwise match nothing.
+  if (args.brand) args.brand = await correctQuery(args.brand);
   const saved = await getPreferences(userId);
   const { criteria, relaxed, used, filterNames = [] } = applyPreferences(args, saved);
   let search = await searchProducts(criteria);

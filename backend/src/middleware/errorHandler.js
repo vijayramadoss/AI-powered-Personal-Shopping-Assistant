@@ -20,7 +20,7 @@ export function errorHandler(error, req, res, next) {
 
   // Two requests changed the same document at once (see models/Cart.js).
   if (error.name === 'VersionError') {
-    return res.status(409).json({ message: 'Your cart just changed. Please try again.' });
+    return res.status(409).json({ message: 'This just changed. Please reload and try again.' });
   }
 
   console.error(error);

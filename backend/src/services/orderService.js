@@ -1,10 +1,10 @@
 import mongoose from 'mongoose';
 import { Cart } from '../models/Cart.js';
-import { Order } from '../models/Order.js';
+import { NEXT_STATUSES, Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
 
-function toOrder(order) {
+export function toOrder(order) {
   return {
     id: order.id,
     placedAt: order.createdAt,
@@ -71,5 +71,29 @@ export async function getOrder(userId, orderId) {
   const order =
     mongoose.isValidObjectId(orderId) && (await Order.findOne({ _id: orderId, user: userId }));
   if (!order) throw new AppError(404, 'Order not found');
+  return toOrder(order);
+}
+
+// For the admin. Cancelling puts the items back in stock.
+export async function changeStatus(orderId, status) {
+  if (!mongoose.isValidObjectId(orderId)) throw new AppError(404, 'Order not found');
+
+  const order = await mongoose.connection.transaction(async (session) => {
+    const current = await Order.findById(orderId).session(session);
+    if (!current) throw new AppError(404, 'Order not found');
+    if (!NEXT_STATUSES[current.status].includes(status)) {
+      throw new AppError(409, `An order that is ${current.status} cannot be marked ${status}`);
+    }
+
+    current.status = status;
+    await current.save({ session });
+    if (status === 'cancelled') {
+      for (const { product, quantity } of current.items) {
+        await Product.updateOne({ _id: product }, { $inc: { stock: quantity } }, { session });
+      }
+    }
+    return current;
+  });
+
   return toOrder(order);
 }

@@ -20,6 +20,15 @@ export default async function ProductListing({ searchParams }) {
           {result.total} {result.total === 1 ? "product" : "products"}
         </p>
       )}
+      {result.correctedQuery && (
+        <p className="mt-2 text-sm">
+          Nothing matched as typed, so these are results for{" "}
+          <span className="font-medium">“{result.correctedQuery}”</span>.
+        </p>
+      )}
+      {result.nearest && (
+        <p className="mt-2 text-sm">Nothing has that exact name. Did you mean one of these?</p>
+      )}
 
       <div className="mt-6 grid gap-8 lg:grid-cols-[14rem_1fr]">
         <ProductFilters filters={filters} categories={categories} errors={result.fields} />

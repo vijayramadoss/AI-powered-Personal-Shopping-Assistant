@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
 import StatusMessage from "@/components/ui/StatusMessage";
 import { orderApi } from "@/lib/api";
-import { formatDate, formatPrice } from "@/lib/format";
+import { capitalise, formatDate, formatPrice } from "@/lib/format";
 import { useLoad } from "@/lib/useLoad";
 
 export default function OrderDetails() {
@@ -35,6 +35,9 @@ export default function OrderDetails() {
       <h1 className="text-2xl font-semibold tracking-tight">Order details</h1>
       <p className="mt-1 text-sm break-all text-muted">
         Placed on {formatDate(order.placedAt)}. Reference {order.id}
+      </p>
+      <p className="mt-3 text-sm">
+        Status: <span className="font-medium">{capitalise(order.status)}</span>
       </p>
 
       <ul className="mt-6 divide-y divide-line border-y border-line">

@@ -79,3 +79,29 @@ export const preferenceApi = {
   save: (preferences) => request("/preferences", { method: "PUT", body: preferences }),
   remove: () => request("/preferences", { method: "DELETE" }),
 };
+
+const json = (method, body) => ({ method, body });
+const id = encodeURIComponent;
+
+// Only admins get an answer from these; the backend checks every one.
+export const adminApi = {
+  summary: () => request("/admin/summary"),
+  productOptions: () => request("/admin/product-options"),
+  products: (query) => request(`/admin/products?${new URLSearchParams(query)}`),
+  product: (productId) => request(`/admin/products/${id(productId)}`),
+  createProduct: (product) => request("/admin/products", json("POST", product)),
+  updateProduct: (productId, product) =>
+    request(`/admin/products/${id(productId)}`, json("PUT", product)),
+  setStock: (productId, stock) =>
+    request(`/admin/products/${id(productId)}/stock`, json("PATCH", { stock })),
+  deleteProduct: (productId) => request(`/admin/products/${id(productId)}`, { method: "DELETE" }),
+  categories: () => request("/admin/categories"),
+  createCategory: (category) => request("/admin/categories", json("POST", category)),
+  updateCategory: (categoryId, category) =>
+    request(`/admin/categories/${id(categoryId)}`, json("PUT", category)),
+  deleteCategory: (categoryId) =>
+    request(`/admin/categories/${id(categoryId)}`, { method: "DELETE" }),
+  orders: (query) => request(`/admin/orders?${new URLSearchParams(query)}`),
+  changeOrderStatus: (orderId, status) =>
+    request(`/admin/orders/${id(orderId)}`, json("PATCH", { status })),
+};

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import StatusMessage from "@/components/ui/StatusMessage";
 import { orderApi } from "@/lib/api";
-import { formatDate, formatPrice } from "@/lib/format";
+import { capitalise, formatDate, formatPrice } from "@/lib/format";
 import { useLoad } from "@/lib/useLoad";
 
 export default function OrderList() {
@@ -28,7 +28,10 @@ export default function OrderList() {
             <li key={order.id}>
               <Link href={`/orders/${order.id}`} className="flex justify-between gap-4 py-4 hover:bg-surface">
                 <span className="min-w-0">
-                  <span className="block font-medium">{formatDate(order.placedAt)}</span>
+                  <span className="block font-medium">
+                    {formatDate(order.placedAt)}
+                    <span className="ml-2 text-sm font-normal text-muted">{capitalise(order.status)}</span>
+                  </span>
                   <span className="block truncate text-sm text-muted">
                     {order.items.map((item) => item.name).join(", ")}
                   </span>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { categories, products } from '../src/seed/catalogue.js';
-import { closestNames, editDistance, matchByName } from '../src/utils/matchName.js';
+import { closestNames, editDistance, matchByName, productMentioned } from '../src/utils/matchName.js';
 
 const catalogue = products.map((product) => {
   const { name, slug, keywords } = categories.find((c) => c.slug === product.category);
@@ -43,4 +43,17 @@ test('very poor spellings are only offered as choices', () => {
   assert.deepEqual(names('tmp trl'), []);
   assert.ok(closestNames('tmp trl', catalogue).some((p) => p.name === 'Tempo Trail'));
   assert.deepEqual(closestNames('something for my grandmother', catalogue), []);
+});
+
+test('finds a product name inside a question', () => {
+  assert.equal(productMentioned('whats tempo tail', catalogue), 'tempo tail');
+  assert.equal(productMentioned('is the kestral air 13 worth it', catalogue), 'kestral air 13');
+  // Not in the store, but clearly a name.
+  assert.equal(productMentioned('whats zorbo x9', catalogue), 'zorbo x9');
+});
+
+test('ordinary requests are not taken for names', () => {
+  for (const message of ['show me something good', 'hi', 'what do you have', 'a 5g phone']) {
+    assert.equal(productMentioned(message, catalogue), null, message);
+  }
 });

@@ -52,6 +52,11 @@ export default function Header() {
               <Link href="/orders" className={`${linkStyle} hidden sm:block`}>
                 Orders
               </Link>
+              {user.role === "admin" && (
+                <Link href="/admin" className={`${linkStyle} hidden sm:block`}>
+                  Admin
+                </Link>
+              )}
               <Link href="/cart" className={linkStyle}>
                 Cart{cart?.count ? ` (${cart.count})` : ""}
               </Link>

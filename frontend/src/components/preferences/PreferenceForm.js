@@ -5,6 +5,7 @@ import Button from "@/components/ui/Button";
 import FormField from "@/components/ui/FormField";
 import StatusMessage from "@/components/ui/StatusMessage";
 import { preferenceApi } from "@/lib/api";
+import { toNumber } from "@/lib/format";
 import { useLoad } from "@/lib/useLoad";
 
 export default function PreferenceForm() {
@@ -16,14 +17,6 @@ export default function PreferenceForm() {
 }
 
 const toText = (value) => (value === null ? "" : String(value));
-// Accepts "60,000". Anything that is not a number is sent as typed, so the
-// backend can point it out.
-function toNumber(text) {
-  const clean = text.replace(/[,\s₹]/g, "");
-  if (!clean) return null;
-  return Number.isFinite(Number(clean)) ? Number(clean) : clean;
-}
-
 function toValues(saved) {
   return { ...saved, budgetMin: toText(saved.budgetMin), budgetMax: toText(saved.budgetMax) };
 }

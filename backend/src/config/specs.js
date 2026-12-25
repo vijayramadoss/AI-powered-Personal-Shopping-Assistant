@@ -68,8 +68,8 @@ export function describeSpecs(categorySlug, specs = {}) {
 
 // Returns a list of problems, empty when the specs are acceptable.
 export function findSpecErrors(categorySlug, specs = {}) {
-  const allowed = SPECS[categorySlug];
-  if (!allowed) return [`No spec list for category "${categorySlug}"`];
+  // A category added by an admin has no spec list, so its products carry none.
+  const allowed = SPECS[categorySlug] ?? {};
 
   return Object.entries(specs).flatMap(([key, value]) => {
     if (!allowed[key]) return [`Unknown spec "${key}" for ${categorySlug}`];

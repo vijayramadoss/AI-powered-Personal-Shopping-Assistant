@@ -3,6 +3,14 @@
 
 const FILLER = new Set(['the', 'a', 'an', 'my', 'one', 'please', 'of', 'from', 'to']);
 
+// Words that are part of asking, not part of a product's name.
+const ASKING = new Set(
+  ('what whats is are was about tell show give find search get got want need looking for i you we me it this ' +
+    'that there any can could do does have has how much price cost details detail info information specs spec ' +
+    'buy available stock good worth and or with in on hi hello hey thanks s 5g 4g 4k best cheap cheaper ' +
+    'light study office programming gaming travel creative budget camera music fitness battery').split(' ')
+);
+
 const words = (text) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
 
 // How many single-letter edits (add, drop, change, swap) turn one word into another.
@@ -113,4 +121,29 @@ export function closestNames(query, products, limit = 3) {
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((item) => item.product);
+}
+
+// Does a chat message name a product? Used when the model did not say so itself.
+// Gives the words that look like the name ("whats ruz l3" gives "ruz l3"), or null.
+export function productMentioned(message, products) {
+  const left = words(message).filter((word) => !FILLER.has(word) && !ASKING.has(word));
+  if (!left.length) return null;
+
+  // Model names such as "l3" or "x9". "5g" and "4k" are features, not names.
+  const isModel = (word) => /^[a-z]+\d+[a-z]*$/.test(word);
+
+  // All the words left, then short runs of them around a model name.
+  const spans = left.length <= 4 ? [left] : [];
+  for (const size of [3, 2]) {
+    for (let start = 0; start + size <= left.length; start += 1) {
+      const span = left.slice(start, start + size);
+      if (span.some(isModel)) spans.push(span);
+    }
+  }
+  const known = spans.find((span) => matchByName(span.join(' '), products).length);
+  if (known) return known.join(' ');
+
+  // A model name the store does not have is still a name.
+  const at = left.findIndex(isModel);
+  return at === -1 ? null : left.slice(Math.max(0, at - 1), at + 1).join(' ');
 }

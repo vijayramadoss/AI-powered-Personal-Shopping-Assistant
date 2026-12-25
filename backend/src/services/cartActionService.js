@@ -15,14 +15,14 @@ const reply = (text, extra = {}) => ({ text, searched: '', picks: [], ...extra }
 export const isExpired = (action) => Date.now() - action.createdAt.getTime() > EXPIRES_AFTER_MS;
 
 // When it is not clear which product is meant, ask, and show the likely ones.
-function notSure(suggestions) {
+export function notSure(suggestions) {
   if (!suggestions.length) return reply('Which product do you mean? I could not find one by that name.');
   return reply('I am not sure which product you mean. Is it one of these?', {
     picks: suggestions.map((product) => ({ product: product._id })),
   });
 }
 
-const understood = (typed, product, corrected) =>
+export const understood = (typed, product, corrected) =>
   corrected ? `I took "${typed}" to mean ${product.name}. ` : '';
 
 export async function productDetails({ productId }) {

@@ -26,15 +26,25 @@ const addressSchema = new mongoose.Schema(
   { _id: false }
 );
 
+export const ORDER_STATUSES = ['placed', 'shipped', 'delivered', 'cancelled'];
+
+// Which status an order may move to from each status.
+export const NEXT_STATUSES = {
+  placed: ['shipped', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+
 const orderSchema = new mongoose.Schema(
   {
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     items: { type: [orderItemSchema], validate: (items) => items.length > 0 },
     total: { type: Number, required: true },
     address: { type: addressSchema, required: true },
-    status: { type: String, enum: ['placed'], default: 'placed' },
+    status: { type: String, enum: ORDER_STATUSES, default: 'placed' },
   },
-  { timestamps: true }
+  { timestamps: true, optimisticConcurrency: true }
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });

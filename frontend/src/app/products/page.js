@@ -6,7 +6,7 @@ export const metadata = { title: "Products" };
 
 export default function ProductsPage({ searchParams }) {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
+    <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
       <Suspense fallback={<ProductGridSkeleton />}>
         <ProductListing searchParams={searchParams} />
       </Suspense>

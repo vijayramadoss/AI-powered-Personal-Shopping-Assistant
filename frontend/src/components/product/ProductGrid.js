@@ -2,7 +2,7 @@ import ProductCard from "./ProductCard";
 
 export default function ProductGrid({ products }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-2 sm:gap-3.5 md:grid-cols-3 xl:grid-cols-4">
       {products.map((product) => (
         <li key={product.id}>
           <ProductCard product={product} />
@@ -17,7 +17,7 @@ export function ProductGridSkeleton({ count = 8 }) {
   return (
     <div role="status">
       <span className="sr-only">Loading products</span>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3.5 md:grid-cols-3 xl:grid-cols-4">
         {Array.from({ length: count }, (_, index) => (
           <div key={index}>
             <div className="aspect-5/4 rounded-md bg-surface" />

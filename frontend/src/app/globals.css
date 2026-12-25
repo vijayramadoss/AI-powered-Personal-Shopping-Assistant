@@ -10,6 +10,7 @@
   --color-accent-dark: #0f2342;
   --color-deal: #a8470a; /* burnt orange: discounts and counts only */
   --color-danger: #b3261e;
+  --color-success: #1c6b3f;
   --font-sans: var(--font-inter);
 }
 

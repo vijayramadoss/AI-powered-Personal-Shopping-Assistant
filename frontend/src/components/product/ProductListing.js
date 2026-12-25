@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { getCategories, getProducts } from "@/lib/serverApi";
 import { readFilters } from "@/lib/searchParams";
+import FilterChips, { activeFilters, clearedHref } from "./FilterChips";
+import FilterDrawer from "./FilterDrawer";
 import Pagination from "./Pagination";
 import ProductFilters from "./ProductFilters";
 import ProductGrid from "./ProductGrid";
+import SortSelect from "./SortSelect";
 
 export default async function ProductListing({ searchParams }) {
   const filters = readFilters(await searchParams);
@@ -11,35 +14,60 @@ export default async function ProductListing({ searchParams }) {
 
   const category = categories.find((item) => item.slug === filters.category);
   const title = filters.q ? `Results for “${filters.q}”` : (category?.name ?? "All products");
+  const invalid = result.status === 400;
+  // A request the backend refused has no counts, so the categories are listed plain.
+  const facets = result.facets ?? { categories, brands: [], hasRatings: false };
+  const total = result.total ?? 0;
+
+  const panel = <ProductFilters filters={filters} facets={facets} errors={result.fields} />;
 
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      {result.status !== 400 && (
-        <p className="mt-1 text-sm text-muted">
-          {result.total} {result.total === 1 ? "product" : "products"}
-        </p>
-      )}
+      <nav aria-label="Breadcrumb" className="text-sm text-muted">
+        <Link href="/" className="hover:text-accent">
+          Home
+        </Link>
+        <span aria-hidden="true"> / </span>
+        {category?.name ?? "Products"}
+      </nav>
+
+      <div className="mt-2 mb-4 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-semibold">{title}</h1>
+          {!invalid && (
+            <p className="text-sm text-muted">
+              {total} {total === 1 ? "product" : "products"}
+            </p>
+          )}
+        </div>
+        <SortSelect
+          filters={filters}
+          hasRatings={facets.hasRatings}
+          className="hidden rounded-md border border-line px-3 py-1 lg:flex"
+        />
+      </div>
+
       {result.correctedQuery && (
-        <p className="mt-2 text-sm">
+        <p className="mb-3 text-sm">
           Nothing matched as typed, so these are results for{" "}
           <span className="font-medium">“{result.correctedQuery}”</span>.
         </p>
       )}
-      {result.nearest && (
-        <p className="mt-2 text-sm">Nothing has that exact name. Did you mean one of these?</p>
-      )}
+      {result.nearest && <p className="mb-3 text-sm">Nothing has that exact name. Did you mean one of these?</p>}
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-[14rem_1fr]">
-        <ProductFilters filters={filters} categories={categories} errors={result.fields} />
+      <div className="grid gap-6 lg:grid-cols-[14.5rem_minmax(0,1fr)]">
+        <aside aria-label="Filter products" className="hidden self-start rounded-md border border-line lg:block">
+          {panel}
+        </aside>
 
         <div>
-          {result.status === 400 && <p className="text-danger">{result.message}.</p>}
+          <FilterChips filters={filters} />
+          {invalid && <p className="text-danger">{result.message}.</p>}
 
-          {result.status !== 400 && result.products.length === 0 && (
+          {!invalid && result.products.length === 0 && (
             <div className="rounded-md border border-line px-4 py-16 text-center">
               <p className="font-medium">No products match these choices</p>
-              <p className="mt-1 text-sm text-muted">Try a higher price limit or fewer words.</p>
+              <p className="mt-1 text-sm text-muted">Remove a filter or search with fewer words.</p>
               <Link href="/products" className="mt-4 inline-block text-sm font-medium text-accent">
                 See all products
               </Link>
@@ -54,6 +82,14 @@ export default async function ProductListing({ searchParams }) {
             </>
           )}
         </div>
+      </div>
+
+      {/* Stays at the bottom of the screen while the list is in view. */}
+      <div className="sticky bottom-0 z-10 -mx-4 mt-4 grid grid-cols-2 divide-x divide-line border-y border-line bg-white sm:-mx-6 lg:hidden">
+        <FilterDrawer count={activeFilters(filters).length} total={total} clearHref={clearedHref(filters)}>
+          {panel}
+        </FilterDrawer>
+        <SortSelect filters={filters} hasRatings={facets.hasRatings} />
       </div>
     </>
   );

@@ -1,5 +1,6 @@
 import { describeSpecs } from '../config/specs.js';
 import { Category } from '../models/Category.js';
+import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
@@ -82,30 +83,84 @@ async function searchConditions(q) {
   });
 }
 
-async function runSearch({ q, category, minPrice, maxPrice, sort, page, limit }, ids) {
+// Units ordered of each product. Cancelled orders do not count.
+export async function unitsSold() {
+  const sold = await Order.aggregate([
+    { $match: { status: { $ne: 'cancelled' } } },
+    { $unwind: '$items' },
+    { $group: { _id: '$items.product', units: { $sum: '$items.quantity' } } },
+  ]);
+  return new Map(sold.map((s) => [String(s._id), s.units]));
+}
+
+const newest = (a, b) => b.createdAt - a.createdAt;
+const best = (a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount;
+
+async function comparator(sort) {
+  if (sort === 'price_asc') return (a, b) => a.price - b.price;
+  if (sort === 'price_desc') return (a, b) => b.price - a.price;
+  if (sort === 'newest') return newest;
+  if (sort !== 'popular') return best;
+  const sold = await unitsSold();
+  return (a, b) => (sold.get(b.id) ?? 0) - (sold.get(a.id) ?? 0) || best(a, b) || newest(a, b);
+}
+
+// One test for each filter, so that each can be left out when counting its own choices.
+function filterTests({ category, minPrice, maxPrice, brand, minRating, inStock }) {
+  return {
+    category: (p) => !category || p.category.slug === category,
+    brand: (p) => !brand?.length || brand.includes(p.brand),
+    price: (p) =>
+      (minPrice === undefined || p.price >= minPrice) &&
+      (maxPrice === undefined || p.price <= maxPrice),
+    rating: (p) => !minRating || (p.ratingCount > 0 && p.rating >= minRating),
+    stock: (p) => !inStock || p.stock > 0,
+  };
+}
+
+// How many products each category and brand would show, given the other filters.
+async function countChoices(products, tests) {
+  const passing = (skip) =>
+    products.filter((p) => Object.entries(tests).every(([name, test]) => name === skip || test(p)));
+
+  const tally = (list, key) =>
+    list.reduce((map, p) => map.set(key(p), (map.get(key(p)) ?? 0) + 1), new Map());
+
+  const inCategory = tally(passing('category'), (p) => p.category.slug);
+  // A brand that is ticked stays listed, so it can be unticked.
+  const inBrand = tally(passing('brand'), (p) => p.brand);
+  const brands = [...new Set(products.filter(tests.category).map((p) => p.brand))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({ name, count: inBrand.get(name) ?? 0 }));
+
+  return {
+    categories: (await listCategories()).map((c) => ({ ...c, count: inCategory.get(c.slug) ?? 0 })),
+    brands,
+    hasRatings: products.some((p) => tests.category(p) && p.ratingCount > 0),
+  };
+}
+
+// The catalogue is small, so it is filtered and sorted here in one place.
+async function runSearch(filters, ids) {
+  const { q, sort, page, limit } = filters;
   const conditions = q ? await searchConditions(q) : [];
   if (ids) conditions.push({ _id: { $in: ids } });
 
-  if (category) {
-    const found = await Category.findOne({ slug: category });
-    // An unknown category matches nothing rather than everything.
-    conditions.push({ category: found?._id ?? null });
-  }
-  if (minPrice !== undefined) conditions.push({ price: { $gte: minPrice } });
-  if (maxPrice !== undefined) conditions.push({ price: { $lte: maxPrice } });
+  const found = await Product.find(conditions.length ? { $and: conditions } : {})
+    .sort({ _id: 1 })
+    .populate('category');
 
-  const filter = conditions.length ? { $and: conditions } : {};
+  const tests = filterTests(filters);
+  const matching = found.filter((p) => Object.values(tests).every((test) => test(p)));
+  matching.sort(await comparator(sort));
 
-  const [products, total] = await Promise.all([
-    Product.find(filter)
-      .sort(SORTS[sort])
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .populate('category'),
-    Product.countDocuments(filter),
-  ]);
-
-  return { products: products.map(toSummary), total, page, pages: Math.ceil(total / limit) };
+  return {
+    products: matching.slice((page - 1) * limit, page * limit).map(toSummary),
+    total: matching.length,
+    page,
+    pages: Math.ceil(matching.length / limit),
+    facets: await countChoices(found, tests),
+  };
 }
 
 // If nothing matches as typed, the spelling is corrected. Failing that, the

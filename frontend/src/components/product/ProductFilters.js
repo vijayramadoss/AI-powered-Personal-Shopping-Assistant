@@ -1,71 +1,172 @@
 import Form from "next/form";
 import Link from "next/link";
-import Button from "@/components/ui/Button";
-import { productsHref } from "@/lib/searchParams";
-import SortSelect from "./SortSelect";
+import { priceBands } from "@/lib/priceBands";
+import { withFilters } from "@/lib/searchParams";
 
-const control = "mt-1.5 h-10 w-full rounded-md border border-line bg-white px-3 text-sm";
+const heading = "mb-2 text-sm font-semibold";
+const control = "h-9 w-full min-w-0 rounded-md border border-line px-2 text-sm";
 
-// Submitting puts the choices in the address (?category=laptops&maxPrice=65000),
-// so a filtered page can be bookmarked and the back button works.
-export default function ProductFilters({ filters, categories, errors = {} }) {
+// Every choice is a link, so it applies at once, can be bookmarked, and the
+// back button undoes it.
+function Choice({ href, checked, count, children }) {
   return (
-    // The key resets the fields whenever the address changes.
-    <Form
-      action="/products"
-      key={productsHref(filters)}
-      aria-label="Filter products"
-      className="grid grid-cols-2 content-start gap-4 lg:grid-cols-1"
-    >
-      {filters.q && <input type="hidden" name="q" value={filters.q} />}
-
-      <label className="text-sm font-medium">
-        Category
-        <select name="category" defaultValue={filters.category ?? ""} className={control}>
-          <option value="">All categories</option>
-          {categories.map((category) => (
-            <option key={category.slug} value={category.slug}>
-              {category.name}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="text-sm font-medium">
-        Sort by
-        <SortSelect name="sort" defaultValue={filters.sort ?? "featured"} className={control}>
-          <option value="featured">Featured</option>
-          <option value="price_asc">Price: low to high</option>
-          <option value="price_desc">Price: high to low</option>
-          <option value="rating">Rating</option>
-          <option value="newest">Newest</option>
-        </SortSelect>
-      </label>
-
-      {[
-        ["minPrice", "Minimum price (₹)"],
-        ["maxPrice", "Maximum price (₹)"],
-      ].map(([name, label]) => (
-        <label key={name} className="text-sm font-medium">
-          {label}
-          <input
-            type="number"
-            name={name}
-            min="0"
-            step="1"
-            inputMode="numeric"
-            defaultValue={filters[name] ?? ""}
-            aria-invalid={Boolean(errors[name])}
-            className={control}
-          />
-          {errors[name] && <span className="mt-1 block text-danger">{errors[name]}</span>}
-        </label>
-      ))}
-
-      <Button type="submit">Apply filters</Button>
-      <Link href="/products" className="self-center text-center text-sm text-muted hover:text-accent">
-        Clear all
+    <li>
+      <Link href={href} scroll={false} className="flex items-center gap-2 py-1 text-sm hover:text-accent">
+        <span
+          aria-hidden="true"
+          className={`flex size-4 shrink-0 items-center justify-center rounded-sm border text-[11px] ${
+            checked ? "border-accent bg-accent text-white" : "border-muted/60"
+          }`}
+        >
+          {checked ? "✓" : ""}
+        </span>
+        <span>{children}</span>
+        {checked && <span className="sr-only">(selected)</span>}
+        {count !== undefined && <span className="ml-auto text-xs text-muted">{count}</span>}
       </Link>
-    </Form>
+    </li>
+  );
+}
+
+export default function ProductFilters({ filters, facets, errors = {} }) {
+  const selected = filters.brand?.split(",") ?? [];
+
+  // Brands and price bands differ between categories, so they start again.
+  const categoryHref = (slug) =>
+    withFilters(filters, { category: slug, brand: "", minPrice: "", maxPrice: "" });
+
+  const brandHref = (name) =>
+    withFilters(filters, {
+      brand: (selected.includes(name) ? selected.filter((b) => b !== name) : [...selected, name]).join(","),
+    });
+
+  const { minPrice = "", maxPrice = "", ...others } = filters;
+  const section = "border-b border-line p-3.5 last:border-b-0";
+
+  return (
+    <div>
+      <section className={section}>
+        <h2 className={heading}>Category</h2>
+        <ul>
+          {[{ name: "All categories", slug: "" }, ...facets.categories].map(({ name, slug, count }) => {
+            const current = (filters.category ?? "") === slug;
+            return (
+              <li key={slug}>
+                <Link
+                  href={categoryHref(slug)}
+                  aria-current={current ? "true" : undefined}
+                  scroll={false}
+                  className={`flex justify-between gap-2 py-1 text-sm hover:text-accent ${
+                    current ? "font-semibold text-accent" : ""
+                  }`}
+                >
+                  {name}
+                  <span className="text-xs text-muted">{count}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <section className={section}>
+        <h2 className={heading}>Price</h2>
+        <ul>
+          {priceBands(filters.category).map((band) => {
+            const checked = band.minPrice === minPrice && band.maxPrice === maxPrice;
+            return (
+              <Choice
+                key={band.label}
+                checked={checked}
+                href={withFilters(
+                  filters,
+                  checked ? { minPrice: "", maxPrice: "" } : { minPrice: band.minPrice, maxPrice: band.maxPrice },
+                )}
+              >
+                {band.label}
+              </Choice>
+            );
+          })}
+        </ul>
+        {/* The key resets the boxes whenever the price in the address changes. */}
+        <Form action="/products" key={`${minPrice}-${maxPrice}`} scroll={false} className="mt-2 flex gap-1.5">
+          {Object.entries(others)
+            .filter(([name]) => name !== "page")
+            .map(([name, value]) => (
+              <input key={name} type="hidden" name={name} value={value} />
+            ))}
+          {[
+            ["minPrice", "Minimum price", "₹ Min", minPrice],
+            ["maxPrice", "Maximum price", "₹ Max", maxPrice],
+          ].map(([name, label, placeholder, value]) => (
+            <input
+              key={name}
+              type="number"
+              name={name}
+              min="0"
+              step="1"
+              inputMode="numeric"
+              aria-label={label}
+              aria-invalid={Boolean(errors[name])}
+              placeholder={placeholder}
+              defaultValue={value}
+              className={control}
+            />
+          ))}
+          <button
+            type="submit"
+            className="cursor-pointer rounded-md border border-accent px-3 text-sm font-medium text-accent hover:bg-surface"
+          >
+            Go
+          </button>
+        </Form>
+        {(errors.minPrice || errors.maxPrice) && (
+          <p className="mt-1 text-sm text-danger">{errors.minPrice || errors.maxPrice}</p>
+        )}
+      </section>
+
+      {facets.brands.length > 0 && (
+        <section className={section}>
+          <h2 className={heading}>Brand</h2>
+          <ul className="max-h-60 overflow-y-auto">
+            {facets.brands.map(({ name, count }) => (
+              <Choice key={name} href={brandHref(name)} checked={selected.includes(name)} count={count}>
+                {name}
+              </Choice>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className={section}>
+        <h2 className={heading}>Customer rating</h2>
+        {facets.hasRatings ? (
+          <ul>
+            {["4", "3"].map((stars) => (
+              <Choice
+                key={stars}
+                checked={filters.minRating === stars}
+                href={withFilters(filters, { minRating: filters.minRating === stars ? "" : stars })}
+              >
+                {stars}★ and above
+              </Choice>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted">
+            No product has a rating yet. This filter starts working when they do.
+          </p>
+        )}
+      </section>
+
+      <section className={section}>
+        <h2 className={heading}>Availability</h2>
+        <ul>
+          <Choice checked={filters.inStock === "1"} href={withFilters(filters, { inStock: filters.inStock ? "" : "1" })}>
+            In stock only
+          </Choice>
+        </ul>
+      </section>
+    </div>
   );
 }

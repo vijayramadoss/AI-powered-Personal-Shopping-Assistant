@@ -89,7 +89,10 @@ function describeSearch(args, categories) {
   if (args.minRamGb) parts.push(`${args.minRamGb} GB memory or more`);
   if (args.minStorageGb) parts.push(`${args.minStorageGb} GB storage or more`);
   if (args.usage.length) parts.push(args.usage.join(', '));
-  parts.push(...args.priorities.map((name) => PRIORITIES[name].label));
+  // "32 GB memory or more" already says it, so "more memory" is not repeated.
+  const said = [args.minRamGb && 'more_memory', args.minStorageGb && 'more_storage'];
+  const others = args.priorities.filter((name) => !said.includes(name));
+  parts.push(...others.map((name) => PRIORITIES[name].label));
   return parts.join(' · ');
 }
 

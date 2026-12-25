@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import ProductGrid, { ProductGridSkeleton } from "@/components/product/ProductGrid";
 import { getProducts } from "@/lib/serverApi";
 
-async function TopRated() {
-  const { products } = await getProducts({ sort: "rating", limit: 8 });
+async function Featured() {
+  const { products } = await getProducts({ sort: "featured", limit: 8 });
   if (products.length === 0) {
     return <p className="text-muted">There are no products yet. Run “npm run seed” in backend.</p>;
   }
@@ -20,9 +20,9 @@ export default function HomePage() {
       </Link>
 
       <section className="mt-8">
-        <h2 className="mb-4 text-lg font-semibold">Top rated</h2>
+        <h2 className="mb-4 text-lg font-semibold">Featured products</h2>
         <Suspense fallback={<ProductGridSkeleton />}>
-          <TopRated />
+          <Featured />
         </Suspense>
       </section>
     </div>

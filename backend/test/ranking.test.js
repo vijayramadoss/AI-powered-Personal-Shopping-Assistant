@@ -19,7 +19,7 @@ test('scores stay between 0 and 100 and are sorted', () => {
 
 test('a programming laptop beats a basic one for programming', () => {
   const ranked = rank('laptops', { usage: ['programming'], maxPrice: 60000 }, (p) => p.price <= 60000);
-  assert.equal(ranked[0].product.slug, 'arvon-codebook-14');
+  assert.equal(ranked[0].product.slug, 'acer-aspire-lite-15');
 });
 
 test('gaming puts a dedicated graphics card first', () => {
@@ -40,7 +40,7 @@ test('only parts that apply are counted', () => {
 });
 
 test('a saved brand raises the score without hiding others', () => {
-  const ranked = rank('laptops', { savedBrands: ['Kestrel'] });
-  assert.equal(ranked[0].product.brand, 'Kestrel');
+  const ranked = rank('laptops', { savedBrands: ['Dell'] });
+  assert.equal(ranked[0].product.brand, 'Dell');
   assert.equal(ranked.length, inCategory('laptops').length);
 });

@@ -29,7 +29,7 @@ export const MEASURES = {
   // A separate graphics card beats strong built-in graphics, which beats basic.
   graphics: {
     keys: ['graphics'],
-    grade: (v) => (/RTX|GTX/i.test(v) ? 1 : /680M|880M|Arc/i.test(v) ? 0.4 : 0),
+    grade: (v) => (/RTX|GTX/i.test(v) ? 1 : /680M|780M|880M|Arc|Apple M\d/i.test(v) ? 0.4 : 0),
   },
 };
 

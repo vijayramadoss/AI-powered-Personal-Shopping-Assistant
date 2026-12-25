@@ -1,5 +1,5 @@
 // Corrects misspelled search words against the words the store actually uses,
-// so "kestral hedphones" becomes "kestrel headphones".
+// so "lenvo hedphones" becomes "lenovo headphones".
 import { editDistance } from './matchName.js';
 
 // Longer words can be further out.

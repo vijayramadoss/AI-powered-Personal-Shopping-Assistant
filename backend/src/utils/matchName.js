@@ -1,4 +1,4 @@
-// Finds which product a customer means, allowing for typos ("tempo tail"),
+// Finds which product a customer means, allowing for typos ("iphon 17"),
 // half words ("code") and split words ("code book"). Plain functions, no database.
 
 const FILLER = new Set(['the', 'a', 'an', 'my', 'one', 'please', 'of', 'from', 'to']);
@@ -8,7 +8,7 @@ const ASKING = new Set(
   ('what whats is are was about tell show give find search get got want need looking for i you we me it this ' +
     'that there any can could do does have has how much price cost details detail info information specs spec ' +
     'buy available stock good worth and or with in on hi hello hey thanks s 5g 4g 4k best cheap cheaper ' +
-    'light study office programming gaming travel creative budget camera music fitness battery').split(' ')
+    'something anything everything light study office programming gaming travel creative budget camera music fitness battery').split(' ')
 );
 
 const words = (text) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
@@ -36,7 +36,7 @@ function likeness(typed, actual) {
   // Numbers must be exact: "Watch 3" is not "Watch 2".
   if (/\d/.test(typed) || /\d/.test(actual) || typed.length < 3) return 0;
   if (typed.length >= 4 && actual.startsWith(typed)) return 0.9;
-  // Longer words can be further out: "pinacel" is still Pinnacle.
+  // Longer words can be further out: "lenvo" is still Lenovo.
   const allowed = typed.length >= 8 ? 3 : typed.length >= 5 ? 2 : 1;
   const edits = editDistance(typed, actual);
   return edits <= allowed ? 0.85 - edits * 0.1 : 0;
@@ -44,7 +44,7 @@ function likeness(typed, actual) {
 
 const best = (word, list) => Math.max(0, ...list.map((other) => likeness(word, other)));
 
-// Joins "code book" into "codebook", and splits "tempotrail", to fit the name.
+// Joins "mac book" into "macbook", and splits "macbookair", to fit the name.
 function fitSpacing(typed, nameWords) {
   const runTogether = new Map(
     nameWords.slice(1).map((word, i) => [nameWords[i] + word, [nameWords[i], word]])

@@ -17,16 +17,16 @@ test('counts edits, including swapped letters', () => {
 });
 
 test('understands typos, split words and extra category words', () => {
-  assert.deepEqual(names('tempo tail'), ['Tempo Trail']);
-  assert.deepEqual(names('tempo trail watch'), ['Tempo Trail']);
-  assert.deepEqual(names('arvon code book'), ['Arvon CodeBook 14']);
-  assert.deepEqual(names('the pinacle watch 3'), ['Pinnacle Watch 3']);
-  assert.deepEqual(names('kestral air'), ['Kestrel Air 13']);
-  assert.deepEqual(names('tempotrail'), ['Tempo Trail']);
+  assert.deepEqual(names('amazfit t rex'), ['Amazfit T-Rex 3']);
+  assert.deepEqual(names('amazfit trex watch'), ['Amazfit T-Rex 3']);
+  assert.deepEqual(names('mac book air'), ['Apple MacBook Air 13 M4']);
+  assert.deepEqual(names('the samsng galaxy watch 8'), ['Samsung Galaxy Watch8']);
+  assert.deepEqual(names('lenvo ideapad'), ['Lenovo IdeaPad Slim 3']);
+  assert.deepEqual(names('airpod pro'), ['Apple AirPods Pro 3']);
 });
 
 test('does not guess when it could be several products', () => {
-  assert.ok(names('tempo').length > 1);
+  assert.ok(names('samsung galaxy').length > 1);
 });
 
 test('a category word alone is not a product', () => {
@@ -35,19 +35,19 @@ test('a category word alone is not a product', () => {
 });
 
 test('inside a short list, the kind of product is enough', () => {
-  const cart = catalogue.filter((p) => ['tempo-trail', 'lumo-a1'].includes(p.slug));
-  assert.deepEqual(names('the watch', cart, { allowGeneric: true }), ['Tempo Trail']);
+  const cart = catalogue.filter((p) => ['amazfit-t-rex-3', 'redmi-a5'].includes(p.slug));
+  assert.deepEqual(names('the watch', cart, { allowGeneric: true }), ['Amazfit T-Rex 3']);
 });
 
 test('very poor spellings are only offered as choices', () => {
-  assert.deepEqual(names('tmp trl'), []);
-  assert.ok(closestNames('tmp trl', catalogue).some((p) => p.name === 'Tempo Trail'));
+  assert.deepEqual(names('amazft trx'), []);
+  assert.ok(closestNames('amazft trx', catalogue).some((p) => p.name === 'Amazfit T-Rex 3'));
   assert.deepEqual(closestNames('something for my grandmother', catalogue), []);
 });
 
 test('finds a product name inside a question', () => {
-  assert.equal(productMentioned('whats tempo tail', catalogue), 'tempo tail');
-  assert.equal(productMentioned('is the kestral air 13 worth it', catalogue), 'kestral air 13');
+  assert.equal(productMentioned('whats iphon 17', catalogue), 'iphon 17');
+  assert.equal(productMentioned('is the vivobok 15 worth it', catalogue), 'vivobok 15');
   // Not in the store, but clearly a name.
   assert.equal(productMentioned('whats zorbo x9', catalogue), 'zorbo x9');
 });

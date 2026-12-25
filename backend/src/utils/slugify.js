@@ -1,4 +1,4 @@
-// "Norvik Pro 14" becomes "norvik-pro-14".
+// "HP Victus 15" becomes "hp-victus-15".
 export function slugify(text) {
   return text
     .toLowerCase()

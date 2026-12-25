@@ -1,4 +1,5 @@
-// Sample documents for product questions. Like the catalogue, they are made up.
+// Documents for product questions. The store policies are demo wording; the
+// product notes come from public product listings.
 // Edit this file and run "npm run index-docs".
 
 export const storeDocuments = [
@@ -54,164 +55,152 @@ export const categoryDocuments = {
 };
 
 export const productNotes = {
-  'veltro-swift-14': {
-    box: 'Laptop, 45 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'It has two USB-A ports, one USB-C port, HDMI and a headphone jack. The memory can be upgraded by a service centre using one free slot.',
+  'acer-aspire-lite-15': {
+    box: 'Laptop, power adapter, user guide and warranty documents.',
+    notes: 'It has one USB-C port, three USB-A ports, HDMI, Ethernet, a card reader and a headphone jack.',
   },
-  'kestrel-note-15': {
-    box: 'Laptop, 65 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'It has a full number pad, two USB-A ports, one USB-C port, HDMI and an SD card reader. There are two memory slots.',
+  'hp-15-core-i3': {
+    notes: 'It has one USB-C port, two USB-A ports, HDMI 1.4b and a headphone jack. It has no Ethernet port.',
   },
-  'arvon-codebook-14': {
-    box: 'Laptop, 65 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'It has two USB-C ports that both charge the laptop, two USB-A ports and HDMI 2.1. The keyboard is backlit. The memory is soldered and cannot be upgraded. It ships with Windows 11 and runs common Linux distributions.',
+  'lenovo-ideapad-slim-3': {
+    notes: 'It has one USB-C port, two USB-A ports, HDMI, a card reader and a headphone jack.',
   },
-  'veltro-strike-g15': {
-    box: 'Laptop, 180 W power adapter, power cable and guide.',
-    notes: 'It charges with its own barrel adapter, not a phone charger. The fans are audible under load. It has a second slot for more storage.',
+  'asus-vivobook-15': {
+    notes: 'It has one USB-C port, three USB-A ports, HDMI 1.4 and a headphone jack.',
   },
-  'kestrel-air-13': {
-    box: 'Laptop, 65 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'It has two USB-C ports and a headphone jack, so a hub is needed for HDMI or USB-A. The webcam has a privacy shutter.',
+  'dell-inspiron-15-3530': {
+    notes: 'It has one USB-C port, two USB-A ports, HDMI 1.4, a card reader and a headphone jack.',
   },
-  'norvik-studio-16': {
-    box: 'Laptop, 100 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'The screen covers 100 percent of the DCI-P3 colour range and is calibrated at the factory. It has Thunderbolt 4, HDMI and a full size SD card reader.',
+  'hp-victus-15': {
+    notes: 'It has one USB-C port, two USB-A ports, HDMI 2.1, Ethernet and a headphone jack.',
   },
-  'veltro-strike-pro-16': {
-    box: 'Laptop, 240 W power adapter, power cable and guide.',
-    notes: 'The display refreshes at 165 Hz. It has two memory slots and two storage slots. It is heavy to carry with its adapter.',
+  'asus-tuf-gaming-a15': {
+    box: 'Laptop and 240 W power adapter.',
+    notes: 'It has two USB-C ports, two USB-A ports, HDMI 2.1, Ethernet and a headphone jack.',
   },
-  'arvon-lite-15': {
-    box: 'Laptop, 45 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'It suits classes, documents and video calls. It is not meant for video editing or new games.',
+  'lenovo-loq-15': {
+    notes: 'It has one USB-C port, three USB-A ports, HDMI 2.1, Ethernet, a headphone jack and two memory slots.',
   },
-  'norvik-pro-14': {
-    box: 'Laptop, 100 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'It has two Thunderbolt 4 ports, HDMI and an SD card reader. The keyboard is backlit and the webcam supports face sign-in.',
+  'apple-macbook-air-13-m4': {
+    box: 'Laptop, 30 W USB-C power adapter and MagSafe cable.',
+    notes: 'It has two Thunderbolt 4 ports, MagSafe charging and a headphone jack. It runs macOS.',
   },
-  'kestrel-edge-15': {
-    box: 'Laptop, 180 W USB-C charger, power cable and quick start guide. No bag or mouse.',
-    notes: 'The graphics card can drive two external screens. It has a second storage slot and a backlit keyboard.',
+  'apple-macbook-pro-14-m5': {
+    box: 'Laptop and 70 W USB-C power adapter.',
+    notes: 'It has three Thunderbolt 4 ports, HDMI, an SDXC card slot and a headphone jack. It runs macOS.',
   },
-  'lumo-a1': {
-    box: 'Phone, 10 W charger, USB cable, SIM tool and guide.',
-    notes: 'It takes two SIM cards and a memory card, and has a 3.5 mm headphone jack. There is no NFC, so tap to pay does not work.',
+  'redmi-a5': {
+    box: 'Phone, 15 W charger, USB-C cable, SIM tool, guide and warranty card.',
+    notes: 'It has a headphone jack and takes a memory card up to 2 TB. It does not support 5G.',
   },
-  'lumo-a3-5g': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'It takes two SIM cards, or one SIM and a memory card. It has a headphone jack. It gets two years of security updates.',
+  'samsung-galaxy-a17-5g': {
+    notes: 'It takes a memory card and supports NFC payments. It has no headphone jack.',
   },
-  'orbit-neo-6': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'The camera has optical image stabilisation. There is no headphone jack or memory card slot. It gets three years of security updates.',
+  'motorola-edge-60-fusion': {
+    box: 'Phone, 68 W charger, USB-C cable, SIM tool and guides.',
+    notes: 'It takes a memory card. It has no headphone jack, and the Indian model has no NFC.',
   },
-  'orbit-neo-6-pro': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'It supports 67 W charging with a compatible charger. It has NFC for tap to pay and no headphone jack.',
+  'nothing-phone-3a': {
+    box: 'Phone, USB-C cable, screen protector, SIM tool and safety card. No charger.',
+    notes: 'It supports NFC payments. It has no headphone jack or memory card slot.',
   },
-  'pinnacle-p7': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'It has NFC and wireless charging. It gets four years of security updates.',
+  'oneplus-nord-5': {
+    box: 'Phone, 80 W adapter, cable, case, screen protector, SIM tool and guide.',
+    notes: 'It supports NFC payments. It has no headphone jack or memory card slot.',
   },
-  'pinnacle-p7-ultra': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'The camera has a 5x optical zoom lens. It has wireless charging, NFC and USB 3.2 transfer. It gets five years of security updates.',
+  'google-pixel-9a': {
+    box: 'Phone, USB-C cable and SIM tool. No charger.',
+    notes: 'It supports NFC payments. It has no headphone jack or memory card slot.',
   },
-  'lumo-play-5': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'The display refreshes at 120 Hz. It has a headphone jack and a memory card slot.',
+  'samsung-galaxy-a56': {
+    box: 'Phone, USB-C cable, SIM pin and guide.',
+    notes: 'It supports NFC payments. It has no headphone jack or memory card slot.',
   },
-  'orbit-mini-2': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'It is small enough to use with one hand. It supports wireless charging and NFC.',
+  'oneplus-13': {
+    box: 'Phone, adapter, cable, case, SIM tool and guide.',
+    notes: 'It supports NFC payments. It has no headphone jack or memory card slot.',
   },
-  'pinnacle-fold-v': {
-    box: 'Phone, USB-C cable, SIM tool, clear case and guide. The charger is sold separately.',
-    notes: 'The inner screen folds and has a factory film that should not be removed. It is not rated against dust, so keep grit away from the hinge.',
+  'apple-iphone-17': {
+    box: 'iPhone, USB-C cable and documents. No power adapter.',
+    notes: 'It supports NFC payments.',
   },
-  'lumo-go': {
-    box: 'Phone, 10 W charger, USB cable and guide.',
-    notes: 'It runs a light version of Android for payment and messaging apps. It takes two SIM cards and a memory card.',
+  'samsung-galaxy-z-fold-7': {
+    box: 'Phone, USB-C cable and SIM tool.',
+    notes: 'It supports NFC payments. It has no headphone jack or memory card slot.',
   },
-  'aurel-studio-700': {
-    box: 'Headphones, hard case, USB-C cable and 3.5 mm audio cable.',
-    notes: 'Noise cancelling has a transparency mode for hearing announcements. Ten minutes of charging gives about five hours of play. They work wired when the battery is empty.',
+  'sony-wh-1000xm5': {
+    box: 'Headphones, carrying case, USB cable and 3.5 mm audio cable.',
+    notes: 'Battery lasts 30 hours with noise cancelling on and 40 hours with it off.',
   },
-  'aurel-studio-300': {
-    box: 'Headphones, USB-C cable and guide. No carry case.',
-    notes: 'They fold flat. There is no noise cancelling. A built-in microphone handles calls.',
+  'sony-wh-ch520': {
+    box: 'Headphones and USB cable.',
+    notes: 'It has a built-in microphone, USB-C charging and an app with sound settings.',
   },
-  'sonik-buds-air': {
-    box: 'Two earbuds, charging case, three ear tip sizes and USB-C cable.',
-    notes: 'The case adds several charges to the earbuds. Touch controls play, pause and answer calls.',
+  'jbl-tune-770nc': {
+    box: 'Headphones, USB charging cable, user guide and warranty card.',
+    notes: 'The 70 hour battery figure is with noise cancelling off.',
   },
-  'sonik-buds-pro': {
-    box: 'Two earbuds, charging case, four ear tip sizes and USB-C cable.',
-    notes: 'They connect to a laptop and a phone at once and switch when a call comes in. The case supports wireless charging.',
+  'boat-rockerz-450': {
+    box: 'Headphones and charging cable.',
+    notes: 'It reduces noise only by covering the ears. It has no active noise cancelling.',
   },
-  'sonik-sport-loop': {
-    box: 'Neckband, three ear tip sizes, ear hooks and USB-C cable.',
-    notes: 'The earbuds snap together magnetically when not in use. Rinse sweat off with a damp cloth, not under a tap.',
+  'boat-airdopes-141': {
+    box: 'Earbuds, charging case, spare earbuds, charging cable, user manual and warranty card.',
+    notes: 'It is rated IPX4 against sweat and splashes.',
   },
-  'aurel-game-x': {
-    box: 'Headset, splitter cable for separate microphone and headphone sockets, and guide.',
-    notes: 'The microphone boom detaches. It needs a 3.5 mm socket and never needs charging.',
+  'apple-airpods-pro-3': {
+    box: 'Earbuds, USB-C charging case, five sizes of ear tips and documents. No charging cable.',
+    notes: 'Battery lasts 8 hours in the earbuds and 24 hours with the case, with noise cancelling on.',
   },
-  'aurel-commute-500': {
-    box: 'Headphones, soft pouch and USB-C cable.',
-    notes: 'They rest on the ear rather than around it, which some people find tight after a few hours. They fold into the pouch.',
+  'oneplus-bullets-wireless-z3': {
+    box: 'Earphones, three sizes of ear tips and user guide.',
+    notes: 'Its noise reduction is for calls only.',
   },
-  'tempo-fit-2': {
-    box: 'Watch, silicone strap and magnetic charging cable.',
-    notes: 'It works with Android and iPhone through the companion app. It has no GPS and no speaker, so it cannot take calls.',
+  'hyperx-cloud-ii': {
+    notes: 'It connects with a 3.5 mm plug, or to a PC through the included USB control box with virtual 7.1 sound.',
   },
-  'tempo-fit-pro': {
-    box: 'Watch, silicone strap and magnetic charging cable.',
-    notes: 'It works with Android and iPhone. The strap is a standard 22 mm and can be replaced. The screen can stay always on, which shortens battery life.',
+  'noise-colorfit-pro-6-max': {
+    box: 'Watch, magnetic charger, user manual and warranty card.',
+    notes: 'Calls go through your phone over Bluetooth.',
   },
-  'pinnacle-watch-3': {
-    box: 'Watch, strap in two lengths and wireless charging puck.',
-    notes: 'Apps and contactless payments need an Android phone. Heart rate and blood oxygen readings are for fitness, not medical use.',
+  'oneplus-watch-2r': {
+    box: 'Watch, charging base, strap, user manual and USB-C cable.',
+    notes: 'It has a microphone and speaker for calls.',
   },
-  'tempo-trail': {
-    box: 'Watch, silicone strap and magnetic charging cable.',
-    notes: 'It records routes without a phone and can guide you back to the start. The case is rated for knocks and dust.',
+  'amazfit-t-rex-3': {
+    box: 'Watch, charger and user manual.',
+    notes: 'It shows call notifications, but calls cannot be answered on the watch.',
   },
-  'orbit-watch-lite': {
-    box: 'Watch, strap and charging cable.',
-    notes: 'Calls work through the watch when the phone is nearby. It has no GPS of its own.',
+  'samsung-galaxy-watch8': {
+    box: 'Watch, charger and user manual.',
+    notes: 'Battery lasts up to 30 hours.',
   },
-  'pinnacle-watch-3-pro': {
-    box: 'Watch, leather strap, sport strap and wireless charging puck.',
-    notes: 'Dual-band GPS holds a signal better between tall buildings. Sapphire glass resists scratches.',
+  'apple-watch-se-3': {
+    box: 'Watch, charger and user manual.',
+    notes: 'Battery lasts up to 18 hours of normal use.',
   },
-  'keyline-mech-75-keyboard': {
-    box: 'Keyboard, USB-C cable, switch puller and two spare switches.',
-    notes: 'It connects to three devices over Bluetooth or by cable. Switches can be changed without soldering. Keys can be remapped for Windows and macOS.',
+  'keychron-k2': {
+    box: 'Keyboard, USB-A to USB-C cable, keycap puller and user manual.',
+    notes: 'It pairs with up to three devices and has a switch for Mac or Windows layout.',
   },
-  'keyline-silent-mouse': {
-    box: 'Mouse, USB receiver, one AA battery and guide.',
-    notes: 'The receiver stores inside the mouse. It does not support Bluetooth, so it needs a USB-A port.',
+  'logitech-m221-silent': {
+    box: 'Mouse, USB receiver, one AA battery and documents.',
+    notes: 'It does not use Bluetooth, so the computer needs a free USB port.',
   },
-  'voltix-65w-gan-charger': {
-    box: 'Charger and one USB-C cable.',
-    notes: 'One device gets up to 65 W. With several connected the power is shared, so a laptop charges more slowly.',
+  'ambrane-65w-gan-charger': {
+    box: 'Charger and user manual. No cable.',
+    notes: 'Check that your laptop can charge over USB-C.',
   },
-  'voltix-power-bank-20000': {
-    box: 'Power bank, short USB-C cable and guide.',
-    notes: 'It charges phones, earbuds and watches. It does not have enough output to charge most laptops. It can be carried in cabin baggage but not checked in.',
+  'ambrane-minicharge-20': {
+    notes: 'It charges through USB-C.',
   },
-  'keyline-usb-c-hub-7-in-1': {
-    box: 'Hub and soft pouch.',
-    notes: 'It has HDMI up to 4K at 30 Hz, two USB-A ports, one USB-C charging port, SD and microSD slots and Ethernet. The laptop USB-C port must support video for HDMI to work.',
+  'portronics-mport-edge': {
+    notes: 'It has no HDMI output.',
   },
-  'norvik-laptop-sleeve-15': {
-    box: 'Sleeve only.',
-    notes: 'It is water resistant but not waterproof. It has a front pocket for a charger.',
+  'dynotrek-laptop-sleeve-15': {
+    notes: 'It fits laptops of up to 15.6 inches.',
   },
-  'voltix-1tb-portable-ssd': {
-    box: 'Drive, USB-C to USB-C cable and USB-C to USB-A adapter.',
-    notes: 'Format it as exFAT to use it with both Windows and macOS. It needs no power adapter.',
+  'samsung-t7-1tb-ssd': {
+    notes: 'It weighs 58 g.',
   },
 };

@@ -19,6 +19,9 @@ async function request(path) {
 
 export const getCategories = cache(async () => (await request("/categories")).categories);
 
+export const getHome = () => request("/store/home");
+export const getPolicies = async () => (await request("/store/policies")).policies;
+
 export function getProducts(filters = {}) {
   const query = new URLSearchParams(filters).toString();
   return request(`/products${query ? `?${query}` : ""}`);

@@ -1,16 +1,18 @@
-import { Geist } from "next/font/google";
+import { Inter } from "next/font/google";
 import { Suspense } from "react";
 import AssistantPanel from "@/components/assistant/AssistantPanel";
 import PageShell from "@/components/assistant/PageShell";
 import CategoryNav from "@/components/layout/CategoryNav";
+import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
 import { AssistantProvider } from "@/context/AssistantContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import { WishlistProvider } from "@/context/WishlistContext";
 import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 export const metadata = {
   title: { default: SITE_NAME, template: `%s | ${SITE_NAME}` },
@@ -19,22 +21,27 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${geistSans.variable} antialiased`}>
+    <html lang="en" className={`${inter.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col font-sans">
         <AuthProvider>
           <CartProvider>
-            <AssistantProvider>
-              <PageShell>
-                <Header />
-                <Suspense fallback={<div className="h-10.5 border-b border-line" />}>
-                  <CategoryNav />
+            <WishlistProvider>
+              <AssistantProvider>
+                <PageShell>
+                  <Header />
+                  <Suspense fallback={<div className="h-10.5 border-b border-line" />}>
+                    <CategoryNav />
+                  </Suspense>
+                  <main className="flex-1">{children}</main>
+                  <Suspense>
+                    <Footer />
+                  </Suspense>
+                </PageShell>
+                <Suspense>
+                  <AssistantPanel />
                 </Suspense>
-                <main className="flex-1">{children}</main>
-              </PageShell>
-              <Suspense>
-                <AssistantPanel />
-              </Suspense>
-            </AssistantProvider>
+              </AssistantProvider>
+            </WishlistProvider>
           </CartProvider>
         </AuthProvider>
       </body>

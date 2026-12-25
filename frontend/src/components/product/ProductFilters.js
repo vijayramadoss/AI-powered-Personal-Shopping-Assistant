@@ -38,6 +38,7 @@ export default function ProductFilters({ filters, categories, errors = {} }) {
           <option value="price_asc">Price: low to high</option>
           <option value="price_desc">Price: high to low</option>
           <option value="rating">Rating</option>
+          <option value="newest">Newest</option>
         </SortSelect>
       </label>
 

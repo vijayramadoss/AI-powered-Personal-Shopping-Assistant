@@ -14,6 +14,9 @@ const productSchema = new mongoose.Schema(
     brand: { type: String, required: true, trim: true },
     category: { type: mongoose.Schema.Types.ObjectId, ref: 'Category', required: true },
     price: { type: Number, required: true, min: 1, validate: wholeNumber }, // rupees
+    // The printed maximum retail price, only when the shop has really set one.
+    // A discount is shown only if this is higher than the selling price.
+    mrp: { type: Number, default: null },
     stock: { type: Number, required: true, min: 0, validate: wholeNumber },
     rating: { type: Number, min: 0, max: 5, default: 0 },
     ratingCount: { type: Number, min: 0, default: 0, validate: wholeNumber },
@@ -31,6 +34,9 @@ productSchema.index({ category: 1, price: 1 });
 productSchema.index({ category: 1, rating: -1 });
 
 productSchema.pre('validate', async function () {
+  if (this.mrp != null && (!Number.isInteger(this.mrp) || this.mrp < this.price)) {
+    this.invalidate('mrp', 'MRP must be a whole number and not below the selling price');
+  }
   const category = await Category.findById(this.category);
   if (!category) {
     this.invalidate('category', 'Category does not exist');

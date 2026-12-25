@@ -7,14 +7,14 @@ export default async function CategoryNav() {
   const categories = await getCategories().catch(() => []);
 
   return (
-    <nav aria-label="Categories" className="border-b border-line">
-      <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 text-sm sm:px-6">
-        <ul className="flex min-w-0 flex-1 gap-6 overflow-x-auto">
+    <nav aria-label="Categories" className="border-b border-line bg-surface">
+      <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 text-sm sm:px-6">
+        <ul className="flex min-w-0 flex-1 gap-6 overflow-x-auto whitespace-nowrap">
           {[{ name: "All products", slug: "" }, ...categories].map(({ name, slug }) => (
             <li key={slug} className="shrink-0">
               <Link
                 href={slug ? `/products?category=${slug}` : "/products"}
-                className="block py-2.5 text-muted hover:text-accent"
+                className="block py-2 text-ink hover:text-accent"
               >
                 {name}
               </Link>

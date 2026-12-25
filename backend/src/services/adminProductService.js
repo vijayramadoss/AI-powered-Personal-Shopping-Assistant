@@ -23,6 +23,7 @@ function toAdminProduct(product) {
     category: product.category.slug,
     categoryName: product.category.name,
     price: product.price,
+    mrp: product.mrp,
     stock: product.stock,
     description: product.description,
     image: product.image,

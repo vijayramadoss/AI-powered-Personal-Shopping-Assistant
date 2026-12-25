@@ -3,7 +3,7 @@ import { z } from 'zod';
 const price = z.coerce.number('Enter a number').int('Use whole rupees').min(0, 'Price cannot be negative');
 const slug = z.string().trim().toLowerCase().max(80);
 
-export const SORT_OPTIONS = ['featured', 'price_asc', 'price_desc', 'rating'];
+export const SORT_OPTIONS = ['featured', 'price_asc', 'price_desc', 'rating', 'newest'];
 
 export const productListSchema = z
   .object({

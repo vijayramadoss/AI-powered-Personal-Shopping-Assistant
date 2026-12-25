@@ -20,3 +20,6 @@ export function toNumber(text) {
 
 // "placed" becomes "Placed".
 export const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+// "Warranty claims" becomes "warranty-claims", for links within a page.
+export const slugify = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-");

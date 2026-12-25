@@ -3,78 +3,75 @@
 import Form from "next/form";
 import Link from "next/link";
 import { useState } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { CartIcon, HeartIcon, SearchIcon, UserIcon } from "@/components/ui/Icons";
 import { useCart } from "@/context/CartContext";
+import { useWishlist } from "@/context/WishlistContext";
 import { SITE_NAME } from "@/lib/site";
+import AccountMenu from "./AccountMenu";
 
-const linkStyle = "rounded-sm text-sm hover:text-accent";
+function IconLink({ href, label, count, children }) {
+  return (
+    <Link
+      href={href}
+      aria-label={count ? `${label}, ${count} ${count === 1 ? "item" : "items"}` : label}
+      className="flex items-center gap-2 rounded-sm py-2 text-sm hover:text-accent"
+    >
+      <span className="relative">
+        {children}
+        {count > 0 && (
+          <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-deal px-1 text-[10px] font-semibold text-white">
+            {count}
+          </span>
+        )}
+      </span>
+      <span className="hidden md:inline">{label}</span>
+    </Link>
+  );
+}
 
 export default function Header() {
-  const { user, status, logout } = useAuth();
   const { cart } = useCart();
+  const { products: wishlist } = useWishlist();
   const [failed, setFailed] = useState(false);
-
-  async function handleLogout() {
-    setFailed(false);
-    try {
-      await logout();
-    } catch {
-      setFailed(true);
-    }
-  }
 
   return (
     <header className="border-b border-line">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-3 sm:gap-x-8 px-4 py-3 sm:flex-nowrap sm:px-6">
-        <Link href="/" className="text-lg font-semibold tracking-tight">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2.5 sm:flex-nowrap sm:px-6 lg:gap-x-10">
+        <Link href="/" className="text-xl font-bold tracking-tight text-accent">
           {SITE_NAME}
         </Link>
 
-        {/* Full width on its own row on phones, between the name and the links otherwise. */}
-        <Form action="/products" role="search" className="order-last w-full sm:order-none sm:max-w-md">
+        {/* Full width on its own row on phones, in the middle otherwise. */}
+        <Form
+          action="/products"
+          role="search"
+          className="order-last flex w-full overflow-hidden rounded-md border border-line focus-within:border-accent sm:order-none sm:flex-1"
+        >
           <input
             type="search"
             name="q"
             maxLength={80}
             aria-label="Search products"
-            placeholder="Search products"
-            className="h-10 w-full rounded-md border border-line px-3 text-base focus:outline-2 focus:outline-accent sm:text-sm"
+            placeholder="Search for phones, laptops, headphones"
+            className="h-10 min-w-0 flex-1 px-3 text-base outline-none sm:text-sm"
           />
+          <button
+            type="submit"
+            aria-label="Search"
+            className="flex w-12 cursor-pointer items-center justify-center bg-accent text-white hover:bg-accent-dark"
+          >
+            <SearchIcon />
+          </button>
         </Form>
 
-        <nav aria-label="Account" className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5">
-          {status === "ready" && user && (
-            <>
-              <Link href="/account" className={`${linkStyle} max-w-20 truncate sm:max-w-40`}>
-                {user.name}
-              </Link>
-              {/* On phones, orders are reached from the account page. */}
-              <Link href="/orders" className={`${linkStyle} hidden sm:block`}>
-                Orders
-              </Link>
-              {user.role === "admin" && (
-                <Link href="/admin" className={`${linkStyle} hidden sm:block`}>
-                  Admin
-                </Link>
-              )}
-              <Link href="/cart" className={linkStyle}>
-                Cart{cart?.count ? ` (${cart.count})` : ""}
-              </Link>
-              <button type="button" onClick={handleLogout} className={`${linkStyle} cursor-pointer`}>
-                Log out
-              </button>
-            </>
-          )}
-          {status !== "loading" && !user && (
-            <>
-              <Link href="/login" className={linkStyle}>
-                Log in
-              </Link>
-              <Link href="/register" className={`${linkStyle} font-medium text-accent`}>
-                Register
-              </Link>
-            </>
-          )}
+        <nav aria-label="Account" className="ml-auto flex shrink-0 items-center gap-4 lg:gap-7">
+          <AccountMenu icon={<UserIcon />} onError={setFailed} />
+          <IconLink href="/wishlist" label="Wishlist" count={wishlist?.length}>
+            <HeartIcon />
+          </IconLink>
+          <IconLink href="/cart" label="Cart" count={cart?.count}>
+            <CartIcon />
+          </IconLink>
         </nav>
       </div>
       {failed && (

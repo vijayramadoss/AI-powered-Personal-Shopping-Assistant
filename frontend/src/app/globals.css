@@ -2,14 +2,15 @@
 
 /* The whole palette lives here. Use bg-accent, text-muted, border-line and so on. */
 @theme inline {
-  --color-ink: #1c1f1d;
-  --color-muted: #5f6662;
-  --color-line: #dfe3e0;
-  --color-surface: #f6f7f6;
-  --color-accent: #1f5c43;
-  --color-accent-dark: #174733;
+  --color-ink: #191c22;
+  --color-muted: #596070;
+  --color-line: #e1e4ea;
+  --color-surface: #f5f6f8;
+  --color-accent: #17325c; /* navy: links and main buttons */
+  --color-accent-dark: #0f2342;
+  --color-deal: #a8470a; /* burnt orange: discounts and counts only */
   --color-danger: #b3261e;
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-inter);
 }
 
 body {

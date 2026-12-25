@@ -9,6 +9,8 @@ import categoryRoutes from './routes/categoryRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import preferenceRoutes from './routes/preferenceRoutes.js';
 import productRoutes from './routes/productRoutes.js';
+import storeRoutes from './routes/storeRoutes.js';
+import wishlistRoutes from './routes/wishlistRoutes.js';
 
 const app = express();
 
@@ -29,6 +31,8 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/preferences', preferenceRoutes);
 app.use('/api/products', productRoutes);
+app.use('/api/store', storeRoutes);
+app.use('/api/wishlist', wishlistRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

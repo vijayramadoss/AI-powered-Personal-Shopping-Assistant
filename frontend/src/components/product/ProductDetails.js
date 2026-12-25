@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import AddToCartButton from "@/components/cart/AddToCartButton";
+import WishlistButton from "@/components/wishlist/WishlistButton";
 import { notFound } from "next/navigation";
-import { formatPrice } from "@/lib/format";
 import { getProduct } from "@/lib/serverApi";
 import AskQuestion from "./AskQuestion";
+import Price from "./Price";
 import ProductGrid from "./ProductGrid";
 import Rating from "./Rating";
 
@@ -47,11 +48,16 @@ export default async function ProductDetails({ params }) {
           <div className="mt-2">
             <Rating value={product.rating} count={product.ratingCount} />
           </div>
-          <p className="mt-5 text-2xl font-semibold">{formatPrice(product.price)}</p>
+          <div className="mt-5">
+            <Price product={product} size="large" />
+          </div>
           <p className={`mt-1 text-sm ${product.inStock ? "text-accent" : "text-danger"}`}>
             {stockMessage(product.stock)}
           </p>
           <AddToCartButton product={{ id: product.id, slug: product.slug, inStock: product.inStock }} />
+          <div className="mt-3">
+            <WishlistButton product={product} withLabel />
+          </div>
           <p className="mt-3">
             <Link href={`/compare?p=${product.slug}`} className="text-sm text-accent underline">
               Compare with another product

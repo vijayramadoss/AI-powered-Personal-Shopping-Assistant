@@ -23,6 +23,7 @@ export const productSchema = z.object({
   brand: text(1, 60),
   category: text(1, 80),
   price: wholeNumber(1, 10_000_000),
+  mrp: wholeNumber(1, 10_000_000).nullable().optional(),
   stock,
   description: text(10, 2000),
   // A file in frontend/public/products. Left empty, a plain placeholder is used.

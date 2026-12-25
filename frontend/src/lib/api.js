@@ -49,6 +49,17 @@ export const cartApi = {
   remove: (productId) => request(`/cart/items/${productId}`, { method: "DELETE" }),
 };
 
+export const wishlistApi = {
+  get: () => request("/wishlist"),
+  add: (productId) => request(`/wishlist/${encodeURIComponent(productId)}`, { method: "PUT" }),
+  remove: (productId) =>
+    request(`/wishlist/${encodeURIComponent(productId)}`, { method: "DELETE" }),
+};
+
+export const storeApi = {
+  recommended: () => request("/store/recommended"),
+};
+
 export const orderApi = {
   place: (details) => request("/orders", { method: "POST", body: details }),
   list: () => request("/orders"),

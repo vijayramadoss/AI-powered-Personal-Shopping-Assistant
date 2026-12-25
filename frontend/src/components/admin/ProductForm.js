@@ -14,6 +14,7 @@ function toValues(product, options) {
     brand: product?.brand ?? "",
     category: product?.category ?? options.categories[0]?.slug ?? "",
     price: String(product?.price ?? ""),
+    mrp: String(product?.mrp ?? ""),
     stock: String(product?.stock ?? ""),
     description: product?.description ?? "",
     image: product?.image ?? "",
@@ -57,6 +58,7 @@ export default function ProductForm({ product, options, onSaved }) {
     const body = {
       ...values,
       price: toNumber(values.price),
+      mrp: values.mrp.trim() === "" ? null : toNumber(values.mrp),
       stock: toNumber(values.stock),
       specs: toSpecs(specFields, values.specs),
     };
@@ -105,7 +107,11 @@ export default function ProductForm({ product, options, onSaved }) {
               ))}
             </select>
           </label>
-          {input("price", "Price (₹)", { inputMode: "numeric" })}
+          {input("price", "Selling price (₹)", { inputMode: "numeric" })}
+          {input("mrp", "MRP (₹)", {
+            inputMode: "numeric",
+            hint: "Optional. A discount is shown when this is above the selling price.",
+          })}
           {input("stock", "Stock", { inputMode: "numeric" })}
         </div>
 

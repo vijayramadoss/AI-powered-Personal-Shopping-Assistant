@@ -6,11 +6,12 @@ import { escapeRegex } from '../utils/escapeRegex.js';
 import { correctQuery, nearestProductIds } from './spellingService.js';
 
 // _id breaks ties, so a product never appears on two pages.
-const SORTS = {
+export const SORTS = {
   featured: { rating: -1, ratingCount: -1, _id: 1 },
   price_asc: { price: 1, _id: 1 },
   price_desc: { price: -1, _id: 1 },
   rating: { rating: -1, ratingCount: -1, _id: 1 },
+  newest: { createdAt: -1, _id: -1 },
 };
 
 const RELATED_LIMIT = 4;
@@ -20,8 +21,13 @@ function toCategory(category) {
   return { name: category.name, slug: category.slug };
 }
 
+// Null unless the shop has set an MRP above the selling price.
+function discountPercent({ price, mrp }) {
+  return mrp > price ? Math.round(((mrp - price) / mrp) * 100) : null;
+}
+
 // What a product card needs.
-function toSummary(product) {
+export function toSummary(product) {
   return {
     id: product.id,
     name: product.name,
@@ -29,6 +35,8 @@ function toSummary(product) {
     brand: product.brand,
     category: toCategory(product.category),
     price: product.price,
+    mrp: discountPercent(product) ? product.mrp : null,
+    discount: discountPercent(product) || null,
     rating: product.rating,
     ratingCount: product.ratingCount,
     image: product.image,

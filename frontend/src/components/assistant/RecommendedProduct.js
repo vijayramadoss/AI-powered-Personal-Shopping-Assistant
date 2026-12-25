@@ -3,7 +3,7 @@ import Link from "next/link";
 import Rating from "@/components/product/Rating";
 import { formatPrice } from "@/lib/format";
 
-// Name, price and rating come from the database. Only "reason" is written by the AI.
+// Name, price, rating and score come from the backend. Only "reason" is written by the AI.
 export default function RecommendedProduct({ product, onOpen }) {
   return (
     <li className="border-t border-line py-3">
@@ -25,6 +25,25 @@ export default function RecommendedProduct({ product, onOpen }) {
         </span>
       </Link>
       {product.reason && <p className="mt-2 text-muted">{product.reason}</p>}
+      {product.match && <MatchScore {...product.match} />}
     </li>
+  );
+}
+
+function MatchScore({ score, factors }) {
+  return (
+    <details className="mt-2 text-muted">
+      <summary className="cursor-pointer">Match score: {score} out of 100</summary>
+      <dl className="mt-1 space-y-0.5">
+        {factors.map((factor) => (
+          <div key={factor.label} className="flex justify-between gap-3">
+            <dt>{factor.label}</dt>
+            <dd>
+              {factor.points} of {factor.max}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }

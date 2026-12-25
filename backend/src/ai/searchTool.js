@@ -1,15 +1,23 @@
 import { z } from 'zod';
+import { PRIORITIES } from '../config/ranking.js';
 import { describeSpecs } from '../config/specs.js';
 import { Category } from '../models/Category.js';
 import { Product } from '../models/Product.js';
+import { rankProducts } from '../services/rankingService.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 
-const MAX_RESULTS = 10;
+const MAX_RESULTS = 3;
 const MAX_ALTERNATIVES = 3;
 
 export const USAGE_TAGS = [
   'study', 'office', 'programming', 'gaming', 'battery', 'travel',
   'creative', 'budget', 'camera', 'music', 'fitness',
+];
+
+// Headphone styles and accessory kinds, matched against specs.style and specs.kind.
+const TYPES = [
+  'over-ear', 'on-ear', 'earbuds', 'neckband',
+  'keyboard', 'mouse', 'charger', 'power bank', 'hub', 'sleeve', 'storage',
 ];
 
 // What the model is allowed to ask for.
@@ -29,8 +37,20 @@ export function searchToolDefinition(categories) {
           usage: {
             type: 'array',
             items: { type: 'string', enum: USAGE_TAGS },
-            description: 'What the customer will use it for, or cares most about',
+            description: 'What the customer will use it for',
           },
+          priorities: {
+            type: 'array',
+            items: { type: 'string', enum: Object.keys(PRIORITIES) },
+            description: 'Only the qualities the customer said matter to them',
+          },
+          type: {
+            type: 'string',
+            enum: TYPES,
+            description: 'Style of headphones or kind of accessory, only if asked for',
+          },
+          minRamGb: { type: 'integer', description: 'Only if they need at least this much memory' },
+          minStorageGb: { type: 'integer', description: 'Only if they need at least this much storage' },
         },
       },
     },
@@ -45,6 +65,10 @@ const argumentsSchema = z.object({
   maxPrice: price,
   brand: z.string().trim().min(1).max(40).optional().catch(undefined),
   usage: z.array(z.string()).optional().catch(undefined),
+  priorities: z.array(z.string()).optional().catch(undefined),
+  type: z.enum(TYPES).optional().catch(undefined),
+  minRamGb: price,
+  minStorageGb: price,
 });
 
 export function readSearchArguments(json, categories) {
@@ -59,11 +83,19 @@ export function readSearchArguments(json, categories) {
   if (!categories.some((c) => c.slug === args.category)) delete args.category;
   if (args.minPrice && args.maxPrice && args.minPrice > args.maxPrice) delete args.minPrice;
   args.usage = [...new Set(args.usage?.filter((tag) => USAGE_TAGS.includes(tag)))];
+  args.priorities = [
+    ...new Set(args.priorities?.filter((name) => Object.hasOwn(PRIORITIES, name))),
+  ];
+  // Only laptops and phones have these, so elsewhere they would match nothing.
+  if (!['laptops', 'smartphones'].includes(args.category)) {
+    delete args.minRamGb;
+    delete args.minStorageGb;
+  }
   return args;
 }
 
 // Only the facts the model may talk about.
-function toFacts(product) {
+function toFacts({ product, score, factors }) {
   const specs = describeSpecs(product.category.slug, product.specs);
   return {
     id: product.slug,
@@ -76,45 +108,58 @@ function toFacts(product) {
     goodFor: product.usageTags,
     description: product.description,
     specs: Object.fromEntries(specs.map((spec) => [spec.label, spec.display])),
+    // Left out when there was nothing to match against except the rating.
+    ...(factors?.length > 1 && { matchScore: score, scoreParts: factors }),
   };
 }
 
-function find(filter, sort, limit) {
-  return Product.find(filter).sort(sort).limit(limit).populate('category');
+function find(filter) {
+  return Product.find(filter).populate('category');
 }
 
-// Runs the search in the database. The model never sees or writes a query.
+// Runs the search in the database, then ranks what it found. The model never
+// sees or writes a query, and does not choose the order.
 export async function searchProducts(args) {
-  const filter = { stock: { $gt: 0 } };
+  const base = { stock: { $gt: 0 } };
 
   if (args.category) {
     const category = await Category.findOne({ slug: args.category });
-    filter.category = category?._id ?? null;
+    base.category = category?._id ?? null;
   }
-  if (args.brand) filter.brand = new RegExp(`^${escapeRegex(args.brand)}$`, 'i');
+  if (args.type) {
+    const pattern = new RegExp(args.type, 'i');
+    base.$or = [{ 'specs.kind': pattern }, { 'specs.style': pattern }];
+  }
+
+  // Things the customer insists on.
+  const must = {};
+  if (args.brand) must.brand = new RegExp(`^${escapeRegex(args.brand)}$`, 'i');
+  if (args.minRamGb) must['specs.ramGb'] = { $gte: args.minRamGb };
+  if (args.minStorageGb) must['specs.storageGb'] = { $gte: args.minStorageGb };
 
   const price = {};
   if (args.minPrice) price.$gte = args.minPrice;
   if (args.maxPrice) price.$lte = args.maxPrice;
-  const hasPrice = Object.keys(price).length > 0;
+  const budget = Object.keys(price).length ? { price } : {};
 
-  const matches = await find(
-    hasPrice ? { ...filter, price } : filter,
-    { rating: -1, ratingCount: -1, _id: 1 },
-    MAX_RESULTS
-  );
-  if (matches.length) return { nothingMatched: false, results: matches.map(toFacts) };
-
-  // Offer the nearest things instead of a dead end: drop the price, then the brand.
-  const nearest = args.minPrice && !args.maxPrice ? -1 : 1;
-  let alternatives = await find(filter, { price: nearest, _id: 1 }, MAX_ALTERNATIVES);
-  if (!alternatives.length && args.brand) {
-    delete filter.brand;
-    alternatives = await find(
-      hasPrice ? { ...filter, price } : filter,
-      { rating: -1, _id: 1 },
-      MAX_ALTERNATIVES
-    );
+  const matches = await find({ ...base, ...must, ...budget });
+  if (matches.length) {
+    // Compare with the whole category, including what was filtered out.
+    const catalogue = await find(base.category ? { category: base.category } : {});
+    const ranked = rankProducts(matches, catalogue, args);
+    return { nothingMatched: false, results: ranked.slice(0, MAX_RESULTS).map(toFacts) };
   }
-  return { nothingMatched: true, alternatives: alternatives.map(toFacts) };
+
+  // Offer the nearest things instead of a dead end: first drop the price,
+  // then the other requirements.
+  let alternatives = await find({ ...base, ...must });
+  if (!alternatives.length) alternatives = await find({ ...base, ...budget });
+  if (!alternatives.length) alternatives = await find(base);
+
+  const direction = args.minPrice && !args.maxPrice ? -1 : 1;
+  alternatives.sort((a, b) => direction * (a.price - b.price));
+  return {
+    nothingMatched: true,
+    alternatives: alternatives.slice(0, MAX_ALTERNATIVES).map((product) => toFacts({ product })),
+  };
 }

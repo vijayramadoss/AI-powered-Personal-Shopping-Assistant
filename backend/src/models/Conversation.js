@@ -6,6 +6,9 @@ const pickSchema = new mongoose.Schema(
   {
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
     reason: { type: String, default: '', maxlength: 500 },
+    // The score at the time of the recommendation. Empty for plain alternatives.
+    score: Number,
+    factors: [{ _id: false, label: String, points: Number, max: Number }],
   },
   { _id: false }
 );

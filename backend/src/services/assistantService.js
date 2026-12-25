@@ -2,13 +2,13 @@ import { z } from 'zod';
 import { chatCompletion } from '../ai/client.js';
 import { answerPrompt, understandPrompt } from '../ai/prompts.js';
 import { readSearchArguments, searchProducts, searchToolDefinition } from '../ai/searchTool.js';
+import { PRIORITIES } from '../config/ranking.js';
 import { Category } from '../models/Category.js';
 import { Conversation } from '../models/Conversation.js';
 import { Product } from '../models/Product.js';
 
 const STORED_MESSAGES = 40;
 const SENT_MESSAGES = 8; // earlier messages the model sees
-const MAX_PICKS = 3;
 
 const rupees = (value) => `₹${value.toLocaleString('en-IN')}`;
 
@@ -40,7 +40,7 @@ function loadConversation(userId) {
 }
 
 // Product cards are built from the database, never from the model's text.
-function toCard({ product, reason }) {
+function toCard({ product, reason, score, factors }) {
   return {
     id: product.id,
     name: product.name,
@@ -51,6 +51,10 @@ function toCard({ product, reason }) {
     image: product.image,
     inStock: product.stock > 0,
     reason,
+    match:
+      score === undefined || score === null
+        ? null
+        : { score, factors: factors.map(({ label, points, max }) => ({ label, points, max })) },
   };
 }
 
@@ -81,13 +85,17 @@ function describeSearch(args, categories) {
   if (args.brand) parts.push(args.brand);
   if (args.minPrice) parts.push(`from ${rupees(args.minPrice)}`);
   if (args.maxPrice) parts.push(`up to ${rupees(args.maxPrice)}`);
+  if (args.type) parts.push(args.type);
+  if (args.minRamGb) parts.push(`${args.minRamGb} GB memory or more`);
+  if (args.minStorageGb) parts.push(`${args.minStorageGb} GB storage or more`);
   if (args.usage.length) parts.push(args.usage.join(', '));
+  parts.push(...args.priorities.map((name) => PRIORITIES[name].label));
   return parts.join(' · ');
 }
 
-// Step 2: the model explains the results. Its choices are checked against them.
+// Step 2: the model explains the results. Which products are shown, and in what
+// order, was already decided by the search.
 async function explain(history, text, args, search) {
-  const found = search.results ?? search.alternatives;
   const content = `Customer message: ${text}
 
 What they are looking for: ${JSON.stringify(args)}
@@ -107,24 +115,16 @@ ${JSON.stringify(search)}`;
     },
   });
 
-  let answer;
   try {
-    answer = answerShape.parse(JSON.parse(message.content));
+    return answerShape.parse(JSON.parse(message.content));
   } catch {
     // The search worked, so show its results even if the explanation did not.
     console.error('AI answer did not match the expected format');
-    return {
-      reply: search.nothingMatched
-        ? 'Nothing matched exactly. These are the closest products I found.'
-        : 'These are the highest rated products that match.',
-      picks: found.slice(0, MAX_PICKS).map((item) => ({ id: item.id, reason: '' })),
-    };
+    const reply = search.nothingMatched
+      ? 'Nothing matched exactly. These are the closest products I found.'
+      : 'These are the best matches I found.';
+    return { reply, picks: [] };
   }
-
-  // Drop ids that were not in the results, and repeats.
-  const allowed = new Set(found.map((item) => item.id));
-  const picks = answer.picks.filter((pick) => allowed.delete(pick.id)).slice(0, MAX_PICKS);
-  return { reply: answer.reply, picks };
 }
 
 // Step 1: the model either asks for a search or replies directly.
@@ -149,20 +149,27 @@ async function answerMessage(history, text) {
   const args = readSearchArguments(call.function.arguments, categories);
   const search = await searchProducts(args);
   const searched = describeSearch(args, categories);
-  if (!(search.results ?? search.alternatives).length) {
+  const found = search.results ?? search.alternatives;
+  if (!found.length) {
     return { text: 'I could not find anything like that in the store.', searched, picks: [] };
   }
 
   const { reply, picks } = await explain(history, text, args, search);
-  const products = await Product.find({ slug: { $in: picks.map((pick) => pick.id) } });
+  const reasons = new Map(picks.map((pick) => [pick.id, pick.reason]));
+  const products = await Product.find({ slug: { $in: found.map((item) => item.id) } });
   const idBySlug = new Map(products.map((product) => [product.slug, product._id]));
 
   return {
     text: reply,
     searched,
-    picks: picks
-      .filter((pick) => idBySlug.has(pick.id))
-      .map((pick) => ({ product: idBySlug.get(pick.id), reason: pick.reason.slice(0, 500) })),
+    picks: found
+      .filter((item) => idBySlug.has(item.id))
+      .map((item) => ({
+        product: idBySlug.get(item.id),
+        reason: (reasons.get(item.id) ?? '').slice(0, 500),
+        score: item.matchScore,
+        factors: item.scoreParts,
+      })),
   };
 }
 

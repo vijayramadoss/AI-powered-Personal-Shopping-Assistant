@@ -43,7 +43,7 @@ export function CartProvider({ children }) {
         cart: mine ? state.cart : null,
         error: mine ? state.error : null,
         reload: load,
-        addItem: (productId) => change(cartApi.add(productId)),
+        addItem: (productId, quantity) => change(cartApi.add(productId, quantity)),
         updateItem: (productId, quantity) => change(cartApi.update(productId, quantity)),
         removeItem: (productId) => change(cartApi.remove(productId)),
       }}

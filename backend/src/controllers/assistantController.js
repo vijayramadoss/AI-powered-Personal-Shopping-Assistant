@@ -1,4 +1,5 @@
 import * as compareService from '../services/compareService.js';
+import * as knowledgeService from '../services/knowledgeService.js';
 import * as assistantService from '../services/assistantService.js';
 
 export async function getMessages(req, res) {
@@ -17,4 +18,8 @@ export async function clearConversation(req, res) {
 export async function compare(req, res) {
   const { products, useCase } = req.body;
   res.json({ explanation: await compareService.explainComparison(products, useCase) });
+}
+
+export async function ask(req, res) {
+  res.json(await knowledgeService.askAboutProduct(req.body.product, req.body.question));
 }

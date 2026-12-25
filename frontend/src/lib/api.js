@@ -61,6 +61,8 @@ export const productApi = {
 };
 
 export const assistantApi = {
+  ask: (product, question) =>
+    request("/assistant/ask", { method: "POST", body: { product, question } }),
   explain: (products, useCase) =>
     request("/assistant/compare", { method: "POST", body: { products, useCase } }),
   getMessages: () => request("/assistant"),

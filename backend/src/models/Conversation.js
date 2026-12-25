@@ -20,6 +20,8 @@ const messageSchema = new mongoose.Schema(
     // What the assistant understood and searched for, in words.
     searched: { type: String, default: '' },
     picks: [pickSchema],
+    // Titles of the documents an answer came from.
+    sources: [String],
   },
   { timestamps: { createdAt: true, updatedAt: false } }
 );

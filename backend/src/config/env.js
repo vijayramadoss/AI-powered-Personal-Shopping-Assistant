@@ -29,5 +29,8 @@ export const env = {
     ).replace(/\/+$/, ''),
     model: process.env.AI_MODEL || 'gemini-3.5-flash-lite',
     reasoningEffort: process.env.AI_REASONING_EFFORT || '',
+    // Turns text into numbers for searching the product documents.
+    embeddingModel: process.env.AI_EMBEDDING_MODEL || 'gemini-embedding-001',
+    embeddingDimensions: 768,
   },
 };

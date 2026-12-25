@@ -4,6 +4,7 @@ import AddToCartButton from "@/components/cart/AddToCartButton";
 import { notFound } from "next/navigation";
 import { formatPrice } from "@/lib/format";
 import { getProduct } from "@/lib/serverApi";
+import AskQuestion from "./AskQuestion";
 import ProductGrid from "./ProductGrid";
 import Rating from "./Rating";
 
@@ -74,6 +75,9 @@ export default async function ProductDetails({ params }) {
           ))}
         </dl>
       </section>
+
+      {/* The key gives each product its own empty question box. */}
+      <AskQuestion key={product.slug} slug={product.slug} />
 
       {related.length > 0 && (
         <section className="mt-14">

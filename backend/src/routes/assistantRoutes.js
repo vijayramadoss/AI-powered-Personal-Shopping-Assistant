@@ -3,7 +3,7 @@ import * as assistantController from '../controllers/assistantController.js';
 import { requireAuth } from '../middleware/auth.js';
 import { assistantLimiter } from '../middleware/rateLimit.js';
 import { validateBody } from '../middleware/validate.js';
-import { compareSchema, messageSchema } from '../validators/assistantValidators.js';
+import { askSchema, compareSchema, messageSchema } from '../validators/assistantValidators.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -16,6 +16,7 @@ router.post(
   assistantController.sendMessage
 );
 router.post('/compare', assistantLimiter, validateBody(compareSchema), assistantController.compare);
+router.post('/ask', assistantLimiter, validateBody(askSchema), assistantController.ask);
 router.delete('/', assistantController.clearConversation);
 
 export default router;

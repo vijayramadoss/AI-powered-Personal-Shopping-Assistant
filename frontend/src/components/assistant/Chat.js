@@ -111,6 +111,9 @@ export default function Chat({ open, onOpenProduct }) {
             <div key={message.id} className="mb-6">
               {message.searched && <p className="mb-1 text-xs text-muted">Searched: {message.searched}</p>}
               <p className="whitespace-pre-line">{message.text}</p>
+              {message.sources?.length > 0 && (
+                <p className="mt-1 text-xs text-muted">From: {message.sources.join(", ")}</p>
+              )}
               {message.products.length > 0 && (
                 <ul className="mt-3">
                   {message.products.map((product) => (

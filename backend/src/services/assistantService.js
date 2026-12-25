@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { chatCompletion } from '../ai/client.js';
 import { compareToolDefinition, readCompareArguments } from '../ai/compareTool.js';
 import { answerPrompt, understandPrompt } from '../ai/prompts.js';
+import { questionToolDefinition, readQuestionArguments } from '../ai/questionTool.js';
 import { readSearchArguments, searchProducts, searchToolDefinition } from '../ai/searchTool.js';
 import { PRIORITIES } from '../config/ranking.js';
 import { Category } from '../models/Category.js';
@@ -9,6 +10,7 @@ import { Conversation } from '../models/Conversation.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
 import { explainComparison } from './compareService.js';
+import { answerQuestion } from './knowledgeService.js';
 
 const STORED_MESSAGES = 40;
 const SENT_MESSAGES = 8; // earlier messages the model sees
@@ -69,6 +71,7 @@ function toMessage(message) {
     role: message.role,
     text: message.text,
     searched: message.searched,
+    sources: [...(message.sources ?? [])],
     // A product deleted by an admin simply drops out.
     products: message.picks.filter((pick) => pick.product).map(toCard),
   };
@@ -159,6 +162,20 @@ async function answerComparison({ productIds, useCase }) {
   return { text: explanation.summary, searched: '', picks };
 }
 
+// A question about a product or the store, answered from the documents.
+async function answerFromDocuments({ productId, question }, text) {
+  const product = productId
+    ? await Product.findOne({ slug: productId }).populate('category')
+    : null;
+  const { answer, sources } = await answerQuestion(product, question ?? text);
+  return {
+    text: answer,
+    searched: '',
+    sources,
+    picks: product ? [{ product: product._id }] : [],
+  };
+}
+
 // Step 1: the model either asks for a search or replies directly.
 async function answerMessage(history, text) {
   const categories = await Category.find().sort({ sortOrder: 1 });
@@ -168,12 +185,15 @@ async function answerMessage(history, text) {
       ...history,
       { role: 'user', content: text },
     ],
-    tools: [searchToolDefinition(categories), compareToolDefinition],
+    tools: [searchToolDefinition(categories), compareToolDefinition, questionToolDefinition],
     tool_choice: 'auto',
   });
 
   const compare = message.tool_calls?.find((c) => c.function?.name === 'compare_products');
   if (compare) return answerComparison(readCompareArguments(compare.function.arguments));
+
+  const ask = message.tool_calls?.find((c) => c.function?.name === 'answer_product_question');
+  if (ask) return answerFromDocuments(readQuestionArguments(ask.function.arguments), text);
 
   const call = message.tool_calls?.find((c) => c.function?.name === 'search_products');
   if (!call) {

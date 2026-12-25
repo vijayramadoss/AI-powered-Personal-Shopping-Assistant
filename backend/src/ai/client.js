@@ -9,22 +9,18 @@ const TIMEOUT_MS = 13_000;
 
 const UNAVAILABLE = 'The assistant is not available right now. You can still browse and search the store.';
 
-export async function chatCompletion(body) {
-  const { apiKey, baseUrl, model, reasoningEffort } = env.ai;
+async function post(path, body) {
+  const { apiKey, baseUrl } = env.ai;
   if (!apiKey) {
     throw new AppError(503, 'The assistant is not set up yet. Add AI_API_KEY to backend/.env.');
   }
 
   let response;
   try {
-    response = await fetch(`${baseUrl}/chat/completions`, {
+    response = await fetch(`${baseUrl}${path}`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        ...(reasoningEffort && { reasoning_effort: reasoningEffort }),
-        ...body,
-      }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
@@ -42,11 +38,38 @@ export async function chatCompletion(body) {
     throw new AppError(503, UNAVAILABLE);
   }
 
-  const data = await response.json().catch(() => null);
+  return response.json().catch(() => null);
+}
+
+export async function chatCompletion(body) {
+  const { model, reasoningEffort } = env.ai;
+  const data = await post('/chat/completions', {
+    model,
+    ...(reasoningEffort && { reasoning_effort: reasoningEffort }),
+    ...body,
+  });
   const message = data?.choices?.[0]?.message;
   if (!message) {
     console.error('AI provider sent an answer with no message');
     throw new AppError(503, UNAVAILABLE);
   }
   return message;
+}
+
+// One vector per input text, in the same order.
+export async function createEmbeddings(inputs) {
+  const { embeddingModel, embeddingDimensions } = env.ai;
+  const data = await post('/embeddings', {
+    model: embeddingModel,
+    input: inputs,
+    dimensions: embeddingDimensions,
+  });
+  const vectors = [...(data?.data ?? [])]
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
+    .map((item) => item.embedding);
+  if (vectors.length !== inputs.length || !vectors.every((v) => Array.isArray(v) && v.length)) {
+    console.error(`AI provider returned ${vectors.length} embeddings for ${inputs.length} texts`);
+    throw new AppError(503, UNAVAILABLE);
+  }
+  return vectors;
 }

@@ -9,8 +9,8 @@ export const registerSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, 'Name must be at least 2 characters')
-    .max(60, 'Name must be 60 characters or fewer'),
+    .min(2, 'Username must be at least 2 characters')
+    .max(60, 'Username must be 60 characters or fewer'),
   email,
   password: z
     .string()

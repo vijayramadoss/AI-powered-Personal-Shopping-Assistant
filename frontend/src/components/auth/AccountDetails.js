@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 export default function AccountDetails() {
   const { user } = useAuth();
   const rows = [
-    ["Name", user.name],
+    ["Username", user.name],
     ["Email", user.email],
     ["Account type", user.role === "admin" ? "Administrator" : "Customer"],
   ];

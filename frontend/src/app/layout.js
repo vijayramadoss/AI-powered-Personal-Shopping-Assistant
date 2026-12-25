@@ -5,6 +5,7 @@ import PageShell from "@/components/assistant/PageShell";
 import CategoryNav from "@/components/layout/CategoryNav";
 import Footer from "@/components/layout/Footer";
 import Header from "@/components/layout/Header";
+import StoreOnly from "@/components/layout/StoreOnly";
 import { AssistantProvider } from "@/context/AssistantContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
@@ -20,6 +21,20 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
+  const top = (
+    <>
+      <Header />
+      <Suspense fallback={<div className="h-10.5 border-b border-line" />}>
+        <CategoryNav />
+      </Suspense>
+    </>
+  );
+  const bottom = (
+    <Suspense>
+      <Footer />
+    </Suspense>
+  );
+
   return (
     <html lang="en" className={`${inter.variable} antialiased`}>
       <body className="flex min-h-dvh flex-col font-sans">
@@ -28,13 +43,13 @@ export default function RootLayout({ children }) {
             <WishlistProvider>
               <AssistantProvider>
                 <PageShell>
-                  <Header />
-                  <Suspense fallback={<div className="h-10.5 border-b border-line" />}>
-                    <CategoryNav />
+                  {/* The fallback keeps these in place while the address is being read. */}
+                  <Suspense fallback={top}>
+                    <StoreOnly>{top}</StoreOnly>
                   </Suspense>
                   <main className="flex-1">{children}</main>
-                  <Suspense>
-                    <Footer />
+                  <Suspense fallback={bottom}>
+                    <StoreOnly>{bottom}</StoreOnly>
                   </Suspense>
                 </PageShell>
                 <Suspense>

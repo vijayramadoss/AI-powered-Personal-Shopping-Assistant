@@ -5,14 +5,20 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import FormField from "@/components/ui/FormField";
+import { useAssistant } from "@/context/AssistantContext";
 import { useAuth } from "@/context/AuthContext";
 import { safeNextPath } from "@/lib/redirect";
+import { SITE_NAME } from "@/lib/site";
 
 // Login and registration behave the same way, so they share this form.
 // Each page passes its own fields and the function to run on submit.
 function AuthForm({ title, fields, submitLabel, busyLabel, onSubmit, footer }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const { setOpen } = useAssistant();
+
+  // An assistant left open would cover the form.
+  useEffect(() => setOpen(false), [setOpen]);
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -32,30 +38,36 @@ function AuthForm({ title, fields, submitLabel, busyLabel, onSubmit, footer }) {
 
   return (
     <div className="mx-auto w-full max-w-sm px-4 py-12 sm:py-16">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      {/* The logo is also the way back to the shop. */}
+      <Link href="/" className="mb-6 block text-center text-3xl font-bold tracking-tight text-accent">
+        {SITE_NAME}
+      </Link>
+      <div className="rounded-md border border-line p-6">
+        <h1 className="text-xl font-semibold">{title}</h1>
 
-      {showGeneralError && (
-        <p role="alert" className="mt-5 rounded-md border border-danger px-3 py-2.5 text-sm text-danger">
-          {error.message}
+        {showGeneralError && (
+          <p role="alert" className="mt-5 rounded-md border border-danger px-3 py-2.5 text-sm text-danger">
+            {error.message}
+          </p>
+        )}
+
+        {/* noValidate: the backend's messages are shown, so the rules live in one place. */}
+        <form onSubmit={handleSubmit} noValidate method="post" className="mt-6 space-y-5">
+          {fields.map((field) => (
+            <FormField key={field.name} {...field} error={fieldErrors[field.name]} />
+          ))}
+          <Button type="submit" disabled={busy} className="w-full">
+            {busy ? busyLabel : submitLabel}
+          </Button>
+        </form>
+
+        <p className="mt-6 text-sm text-muted">
+          {footer.text}{" "}
+          <Link href={footer.href} className="font-medium text-accent hover:underline">
+            {footer.linkLabel}
+          </Link>
         </p>
-      )}
-
-      {/* noValidate: the backend's messages are shown, so the rules live in one place. */}
-      <form onSubmit={handleSubmit} noValidate method="post" className="mt-6 space-y-5">
-        {fields.map((field) => (
-          <FormField key={field.name} {...field} error={fieldErrors[field.name]} />
-        ))}
-        <Button type="submit" disabled={busy} className="w-full">
-          {busy ? busyLabel : submitLabel}
-        </Button>
-      </form>
-
-      <p className="mt-6 text-sm text-muted">
-        {footer.text}{" "}
-        <Link href={footer.href} className="font-medium text-accent hover:underline">
-          {footer.linkLabel}
-        </Link>
-      </p>
+      </div>
     </div>
   );
 }
@@ -102,7 +114,7 @@ export function RegisterForm() {
     <AuthForm
       title="Create your account"
       fields={[
-        { name: "name", label: "Name", type: "text", autoComplete: "name" },
+        { name: "name", label: "Username", type: "text", autoComplete: "username" },
         { name: "email", label: "Email", type: "email", autoComplete: "email" },
         {
           name: "password",

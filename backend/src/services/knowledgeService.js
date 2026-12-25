@@ -172,9 +172,12 @@ const answerShape = z.object({
 
 function currentListing(product) {
   const stock = product.stock > 0 ? 'In stock' : 'Out of stock';
+  const rating = product.ratingCount
+    ? `Rated ${product.rating} out of 5 by ${product.ratingCount} customers.`
+    : 'No customer ratings yet.';
   return {
     title: 'Store listing',
-    text: `${product.name} costs ₹${product.price.toLocaleString('en-IN')}. ${stock}. Rated ${product.rating} out of 5 by ${product.ratingCount} customers.`,
+    text: `${product.name} costs ₹${product.price.toLocaleString('en-IN')}. ${stock}. ${rating}`,
   };
 }
 

@@ -35,8 +35,9 @@ function buildRows(products) {
     { label: 'Price', values: products.map((p) => rupees(p.price)), best: bestOf(products.map((p) => p.price), 'lower') },
     {
       label: 'Rating',
-      values: products.map((p) => `${p.rating} (${p.ratingCount})`),
-      best: bestOf(products.map((p) => p.rating), 'higher'),
+      // A product nobody has rated has no score, which is not the same as zero.
+      values: products.map((p) => (p.ratingCount ? `${p.rating} (${p.ratingCount})` : 'No ratings yet')),
+      best: bestOf(products.map((p) => (p.ratingCount ? p.rating : undefined)), 'higher'),
     },
     {
       label: 'Availability',

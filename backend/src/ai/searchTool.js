@@ -114,8 +114,9 @@ function toFacts({ product, score, factors }) {
     brand: product.brand,
     category: product.category.name,
     priceRupees: product.price,
-    rating: product.rating,
-    ratingCount: product.ratingCount,
+    ...(product.ratingCount
+      ? { rating: product.rating, ratingCount: product.ratingCount }
+      : { rating: 'No ratings yet' }),
     goodFor: product.usageTags,
     description: product.description,
     specs: Object.fromEntries(specs.map((spec) => [spec.label, spec.display])),

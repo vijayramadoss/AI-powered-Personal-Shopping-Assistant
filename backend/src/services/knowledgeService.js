@@ -26,9 +26,7 @@ function productChunks(product) {
   const specs = describeSpecs(product.category.slug, product.specs)
     .map((spec) => `${spec.label}: ${spec.display}.`)
     .join(' ');
-  const about = `${product.name} is made by ${product.brand}. ${product.description} ${
-    product.usageTags.length ? `Good for: ${product.usageTags.join(', ')}. ` : ''
-  }`;
+  const about = `${product.name} is made by ${product.brand}. ${product.description}`;
   const notes = productNotes[product.slug] ?? {};
 
   return [

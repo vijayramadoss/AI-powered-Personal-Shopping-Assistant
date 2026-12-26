@@ -3,12 +3,14 @@ import { PRIORITIES } from '../config/ranking.js';
 import { describeSpecs } from '../config/specs.js';
 import { Category } from '../models/Category.js';
 import { Product } from '../models/Product.js';
+import { needScores } from '../services/matchService.js';
 import { rankProducts } from '../services/rankingService.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { productKind } from '../utils/productKind.js';
 
 const MAX_RESULTS = 3;
 const MAX_ALTERNATIVES = 3;
+const SHORTLIST = 8; // how many the model may re-rank
 
 export const USAGE_TAGS = [
   'study', 'office', 'programming', 'gaming', 'battery', 'travel',
@@ -40,6 +42,11 @@ export function searchToolDefinition(categories) {
           minPrice: { type: 'integer', description: 'Lowest price in rupees' },
           maxPrice: { type: 'integer', description: 'Budget: highest price in rupees' },
           brand: { type: 'string', description: 'Only if the customer asked for a brand' },
+          need: {
+            type: 'string',
+            description:
+              'What they need it for or want it to do, in their words, such as "editing videos" or "wearing while swimming". Leave out if they only gave a kind of product, a price or a brand.',
+          },
           usage: {
             type: 'array',
             items: { type: 'string', enum: USAGE_TAGS },
@@ -75,6 +82,7 @@ const argumentsSchema = z.object({
   minPrice: price,
   maxPrice: price,
   brand: z.string().trim().min(1).max(40).optional().catch(undefined),
+  need: z.string().trim().min(3).max(200).optional().catch(undefined),
   usage: z.array(z.string()).optional().catch(undefined),
   priorities: z.array(z.string()).optional().catch(undefined),
   type: z.enum(TYPES).optional().catch(undefined),
@@ -133,7 +141,6 @@ function toFacts({ product, score, factors }) {
     ...(product.ratingCount
       ? { rating: product.rating, ratingCount: product.ratingCount }
       : { rating: 'No ratings yet' }),
-    goodFor: product.usageTags,
     description: product.description,
     specs: Object.fromEntries(specs.map((spec) => [spec.label, spec.display])),
     // Left out when there was nothing to match against except the rating.
@@ -181,9 +188,34 @@ function differences(product, { minPrice, maxPrice, brand, minRamGb, minStorageG
   return text && `${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
+// With a need to meet, a longer list goes to the model, which picks those that
+// really do the job and puts them in order. Price, stock and the other things
+// the customer insisted on are already settled here.
+async function shortlist(args, base, must, budget) {
+  let candidates = await find({ ...base, ...must, ...budget });
+  const nothingMatched = !candidates.length;
+  if (nothingMatched) candidates = await find({ ...base, ...must });
+  if (!candidates.length) candidates = await find(base);
+  if (!candidates.length) return null;
+
+  const catalogue = await find(base.category ? { category: base.category } : {});
+  const similarity = await needScores(args.need, catalogue);
+  if (!similarity) return null;
+
+  const ranked = rankProducts(candidates, catalogue, { ...args, similarity });
+  return {
+    need: args.need,
+    nothingMatched,
+    shortlist: ranked.slice(0, SHORTLIST).map((item) => ({
+      ...toFacts(item),
+      ...(nothingMatched && { differs: differences(item.product, { ...args, mustUsage: [] }) }),
+    })),
+  };
+}
+
 // Runs the search in the database, then ranks what it found. The model never
-// sees or writes a query, and does not choose the order. Only products that fit
-// are returned: one or two is a fine answer.
+// sees or writes a query. Only products that fit are returned: one or two is a
+// fine answer.
 export async function searchProducts(args) {
   const base = { stock: { $gt: 0 } };
 
@@ -214,6 +246,12 @@ export async function searchProducts(args) {
   if (args.maxPrice) price.$lte = args.maxPrice;
   const budget = Object.keys(price).length ? { price } : {};
 
+  if (args.need) {
+    const found = await shortlist(args, base, must, budget);
+    if (found) return found;
+  }
+
+  // Without a need, or if matching by meaning is unavailable, the rules decide.
   const matches = goodFor(await find({ ...base, ...must, ...budget }), args.mustUsage);
   if (matches.length) {
     // Compare with the whole category, including what was filtered out.

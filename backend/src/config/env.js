@@ -32,5 +32,7 @@ export const env = {
     // Turns text into numbers for searching the product documents.
     embeddingModel: process.env.AI_EMBEDDING_MODEL || 'gemini-embedding-001',
     embeddingDimensions: 768,
+    // Match needs by meaning and let the model re-rank. "off" goes back to the tags.
+    matchByNeed: process.env.MATCH_BY_NEED !== 'off',
   },
 };

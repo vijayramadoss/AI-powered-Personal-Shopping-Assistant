@@ -4,7 +4,8 @@
 // and the rest are scaled so that the score is always out of 100.
 export const WEIGHTS = {
   priorities: 30, // the things they said matter to them
-  usage: 25, // is the product marked as good for what they will do?
+  match: 35, // is its description close in meaning to what they need?
+  usage: 25, // is it tagged for that use? Only used when "match" is not available
   specs: 25, // do its specs suit that use?
   rating: 12, // customer ratings
   budget: 8, // money left over from their budget

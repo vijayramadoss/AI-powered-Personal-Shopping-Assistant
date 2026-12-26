@@ -12,6 +12,7 @@
     "make-admin": "node --env-file=.env scripts/makeAdmin.js",
     "seed": "node --env-file=.env scripts/seed.js",
     "index-docs": "node --env-file=.env scripts/indexDocs.js",
+    "eval": "node --env-file=.env scripts/evaluate.js",
     "test": "node --test"
   },
   "dependencies": {

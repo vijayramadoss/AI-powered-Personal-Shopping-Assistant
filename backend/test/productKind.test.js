@@ -17,5 +17,6 @@ test('reads the kind of product asked for', () => {
   assert.equal(kind('headphones for travel'), 'headphones');
   assert.equal(kind('smart watch for running'), 'smartwatches');
   assert.equal(kind('something for programming'), null);
+  assert.equal(kind('something to keep my phone charged'), null);
   assert.equal(kind('a phone and a laptop'), null);
 });

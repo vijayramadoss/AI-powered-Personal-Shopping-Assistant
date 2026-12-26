@@ -20,7 +20,9 @@ const KINDS = [
 
 // "with a good keyboard" and "for my laptop" describe the thing wanted; they are
 // not the thing itself.
-const DESCRIBES = /\b(with|having)\s+(\w+\s+){0,2}$|\bfor\s+(my|your|this|the|our)\s+(\w+\s+)?$/;
+// "keep my phone charged" is about something they own already.
+const DESCRIBES =
+  /\b(with|having)\s+(\w+\s+){0,2}$|\bfor\s+(this|the)\s+(\w+\s+)?$|\b(my|your|his|her|their|our)\s+(\w+\s+)?$/;
 
 // Returns { category, type } when one kind is clearly meant, otherwise null.
 export function productKind(message) {
@@ -36,7 +38,7 @@ export function productKind(message) {
   // In "laptop sleeve" the last word is the product.
   const heads = found.filter((item, i) => found[i + 1]?.start !== item.end + 1);
   const wanted = heads.filter((item) => !DESCRIBES.test(text.slice(0, item.start)));
-  const list = wanted.length ? wanted : heads;
+  const list = wanted;
 
   if (!list.length || new Set(list.map((item) => item.category)).size > 1) return null;
   const typed = list.find((item) => item.type);

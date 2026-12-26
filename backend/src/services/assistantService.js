@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { cartToolDefinitions, readCartArguments, readCartChanges } from '../ai/cartTools.js';
 import { chatCompletion } from '../ai/client.js';
 import { compareToolDefinition, readCompareArguments } from '../ai/compareTool.js';
-import { answerPrompt, understandPrompt } from '../ai/prompts.js';
+import { answerPrompt, rerankPrompt, understandPrompt } from '../ai/prompts.js';
 import { questionToolDefinition, readQuestionArguments } from '../ai/questionTool.js';
 import { readSearchArguments, searchProducts, searchToolDefinition } from '../ai/searchTool.js';
 import { PRIORITIES } from '../config/ranking.js';
@@ -10,6 +10,7 @@ import { Category } from '../models/Category.js';
 import { Conversation } from '../models/Conversation.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
+import { cheaperThan } from '../utils/cheaperThan.js';
 import { applyPreferences } from './applyPreferences.js';
 import * as cartActions from './cartActionService.js';
 import * as cartService from './cartService.js';
@@ -105,6 +106,7 @@ function toHistory(messages) {
 function describeSearch(args, categories) {
   const parts = [categories.find((c) => c.slug === args.category)?.name ?? 'All products'];
   if (args.brand) parts.push(args.brand);
+  if (args.need && !args.usage.length) parts.push(args.need);
   if (args.minPrice) parts.push(`from ${rupees(args.minPrice)}`);
   if (args.maxPrice) parts.push(`up to ${rupees(args.maxPrice)}`);
   if (args.type) parts.push(args.type);
@@ -120,7 +122,7 @@ function describeSearch(args, categories) {
 
 // Step 2: the model explains the results. Which products are shown, and in what
 // order, was already decided by the search.
-async function explain(history, text, args, search) {
+async function explain(history, text, args, search, prompt = answerPrompt) {
   const content = `Customer message: ${text}
 
 What they are looking for: ${JSON.stringify(args)}
@@ -130,7 +132,7 @@ ${JSON.stringify(search)}`;
 
   const message = await chatCompletion({
     messages: [
-      { role: 'system', content: answerPrompt },
+      { role: 'system', content: prompt },
       ...history,
       { role: 'user', content },
     ],
@@ -148,8 +150,36 @@ ${JSON.stringify(search)}`;
     const reply = search.nothingMatched
       ? 'Nothing matched exactly. These are the closest products I found.'
       : 'These are the best matches I found.';
-    return { reply, picks: [] };
+    return { reply, picks: [], failed: true };
   }
+}
+
+// The model re-ranks the shortlist and explains its choice. It can only choose
+// from that list, so it cannot bring in anything the rules ruled out.
+async function rerank(history, text, args, search) {
+  const { need, nothingMatched, shortlist } = search;
+  const answer = await explain(
+    history,
+    text,
+    args,
+    { need, nothingMatched, candidates: shortlist },
+    rerankPrompt
+  );
+  const byId = new Map(shortlist.map((item) => [item.id, item]));
+  const chosen = [...new Set(answer.picks.map((pick) => pick.id))]
+    .filter((id) => byId.has(id))
+    .slice(0, 3)
+    .map((id) => byId.get(id));
+  if (chosen.length) return { ...answer, found: chosen };
+
+  // Nothing does the job, or the answer was unreadable: show the closest two.
+  const found = shortlist.slice(0, 2);
+  const note = `May not be right for ${need}.`;
+  return {
+    reply: answer.reply,
+    picks: answer.failed ? [] : found.map((item) => ({ id: item.id, reason: note })),
+    found,
+  };
 }
 
 // "Compare the first two": the same comparison the compare page uses.
@@ -216,8 +246,8 @@ function describesSomething(args) {
   return given.some(Boolean) || args.usage.length > 0 || args.priorities.length > 0;
 }
 
-// Step 1: the model either asks for a search or replies directly.
-async function answerMessage(userId, history, text) {
+// Step 1: the model either asks for a search or replies directly. Saves nothing.
+export async function answerMessage(userId, history, text) {
   const cart = await cartService.getCart(userId);
   const categories = await Category.find().sort({ sortOrder: 1 });
   // Names let the model recognise a product even when it is typed wrongly.
@@ -285,6 +315,11 @@ async function answerMessage(userId, history, text) {
 
   // "kestral" as a brand would otherwise match nothing.
   if (args.brand) args.brand = await correctQuery(args.brand);
+  const below = cheaperThan(text, history);
+  if (below && !(args.maxPrice < below)) args.maxPrice = below - 1;
+  const uses = args.usage.filter((tag) => tag !== 'budget');
+  args.need ??= uses.length ? uses.join(' and ') : undefined;
+
   const saved = await getPreferences(userId);
   // What they said they need it for must be met. Saved interests only affect the order.
   args.mustUsage = [...args.usage];
@@ -296,14 +331,22 @@ async function answerMessage(userId, history, text) {
 
   const fromSaved = used.length ? ` · from your preferences: ${used.join(', ')}` : '';
   const searched = describeSearch(args, categories) + fromSaved;
-  const found = search.results ?? search.alternatives;
+  if (below && search.nothingMatched) {
+    const reply = `I do not have anything of that kind for less than ${rupees(below)}.`;
+    return { text: reply, searched, picks: [] };
+  }
+  let found = search.shortlist ?? search.results ?? search.alternatives;
   if (!found.length) {
     return { text: 'I could not find anything like that in the store.', searched, picks: [] };
   }
 
   const { mustUsage, ...asked } = args;
   const lookingFor = used.length ? { ...asked, fromSavedPreferences: used } : asked;
-  const { reply, picks } = await explain(history, text, lookingFor, search);
+  const answer = search.shortlist
+    ? await rerank(history, text, lookingFor, search)
+    : await explain(history, text, lookingFor, search);
+  const { reply, picks } = answer;
+  found = answer.found ?? found;
   const reasons = new Map(picks.map((pick) => [pick.id, pick.reason]));
   const products = await Product.find({ slug: { $in: found.map((item) => item.id) } });
   const idBySlug = new Map(products.map((product) => [product.slug, product._id]));

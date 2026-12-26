@@ -10,6 +10,7 @@ import {
 // Every part is first worked out as a number from 0 to 1.
 
 const LABELS = {
+  match: 'Matches what you need',
   usage: 'Good for your use',
   specs: 'Specs for that use',
   priorities: 'What matters to you',
@@ -50,11 +51,14 @@ function cheapness(product, peers) {
   return position(product.price, peers.map((p) => p.price), true);
 }
 
-function parts(product, peers, { usage = [], priorities = [], maxPrice, savedBrands }) {
+function parts(product, peers, criteria) {
+  const { usage = [], priorities = [], maxPrice, savedBrands, similarity } = criteria;
   const result = {};
 
   const uses = usage.filter((tag) => tag !== 'budget');
-  if (uses.length) {
+  if (similarity) {
+    result.match = similarity.get(product.slug) ?? 0;
+  } else if (uses.length) {
     result.usage = uses.filter((tag) => product.usageTags.includes(tag)).length / uses.length;
   }
 

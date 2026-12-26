@@ -29,13 +29,21 @@ const messageSchema = new mongoose.Schema(
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
-// A cart change the assistant proposed and the customer has not answered yet.
-const actionSchema = new mongoose.Schema(
+const changeSchema = new mongoose.Schema(
   {
-    id: { type: String, required: true },
     type: { type: String, enum: ['add', 'update', 'remove'], required: true },
     product: { type: mongoose.Schema.Types.ObjectId, ref: 'Product', required: true },
     quantity: { type: Number, required: true },
+  },
+  { _id: false }
+);
+
+// Cart changes the assistant proposed and the customer has not answered yet.
+// One Confirm covers all of them.
+const actionSchema = new mongoose.Schema(
+  {
+    id: { type: String, required: true },
+    changes: [changeSchema],
     label: { type: String, required: true },
     createdAt: { type: Date, required: true },
   },

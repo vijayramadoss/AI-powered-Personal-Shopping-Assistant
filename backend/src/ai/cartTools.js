@@ -13,28 +13,60 @@ function tool(name, description, properties = {}, required = []) {
   };
 }
 
+export const MAX_CHANGES = 20;
+
 export const cartToolDefinitions = [
   tool('get_product_details', 'Show one product: description, price, stock and specs.', { productId }, ['productId']),
   tool('get_cart', "Show what is in the customer's cart."),
-  tool('add_to_cart', 'Propose adding a product to the cart.', { productId, quantity }, ['productId']),
-  tool('remove_from_cart', 'Propose removing a product from the cart.', { productId }, ['productId']),
-  tool('update_cart_quantity', 'Propose a new quantity for a product already in the cart.', { productId, quantity }, ['productId', 'quantity']),
+  tool(
+    'change_cart',
+    'Propose changes to the cart. Put every change the customer asked for in one call.',
+    {
+      changes: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            action: {
+              type: 'string',
+              enum: ['add', 'remove', 'update', 'empty'],
+              description: '"update" sets a new quantity. "empty" removes everything and needs no product.',
+            },
+            productId,
+            quantity,
+          },
+          required: ['action'],
+        },
+      },
+    },
+    ['changes']
+  ),
 ];
 
-export const CART_CHANGES = ['add_to_cart', 'remove_from_cart', 'update_cart_quantity'];
+const id = z.string().trim().max(120).catch('');
+// Missing stays missing. Anything that is not a whole number becomes null.
+const amount = z.coerce.number().int().optional().catch(null);
 
-const argumentsSchema = z.object({
-  productId: z.string().trim().max(120).catch(''),
-  // Missing stays missing. Anything that is not a whole number becomes null.
-  quantity: z.coerce.number().int().optional().catch(null),
-});
-
-export function readCartArguments(json) {
+function parse(schema, json, fallback) {
   let raw;
   try {
     raw = JSON.parse(json || '{}');
   } catch {
     raw = {};
   }
-  return argumentsSchema.catch({ productId: '' }).parse(raw);
+  return schema.catch(fallback).parse(raw);
+}
+
+export function readCartArguments(json) {
+  return parse(z.object({ productId: id }), json, { productId: '' });
+}
+
+// A change the model got wrong is dropped, not guessed at.
+export function readCartChanges(json) {
+  const change = z
+    .object({ action: z.enum(['add', 'remove', 'update', 'empty']), productId: id, quantity: amount })
+    .nullable()
+    .catch(null);
+  const schema = z.object({ changes: z.array(change) });
+  return parse(schema, json, { changes: [] }).changes.filter(Boolean);
 }

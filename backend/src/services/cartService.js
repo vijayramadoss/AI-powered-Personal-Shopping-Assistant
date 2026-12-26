@@ -99,3 +99,25 @@ export async function removeItem(userId, productId) {
   await cart.save();
   return getCart(userId);
 }
+
+// Several changes saved in one step: if any of them is not possible, none is made.
+export async function applyChanges(userId, changes) {
+  const cart = await findCart(userId);
+
+  for (const { type, product: productId, quantity } of changes) {
+    const id = productId.toString();
+    const line = findLine(cart, id);
+    if (type === 'remove') {
+      if (line) cart.items.pull(line);
+      continue;
+    }
+    if (type === 'update' && !line) throw new AppError(404, 'That product is not in your cart');
+
+    const total = type === 'add' ? (line?.quantity ?? 0) + quantity : quantity;
+    checkStock(await findProduct(id), total);
+    if (line) line.quantity = total;
+    else cart.items.push({ product: productId, quantity: total });
+  }
+
+  await cart.save();
+}

@@ -1,5 +1,6 @@
 // The assistant's cart tools. All the cart rules stay in cartService.
 import { randomUUID } from 'node:crypto';
+import { MAX_CHANGES } from '../ai/cartTools.js';
 import { describeSpecs } from '../config/specs.js';
 import { MAX_PER_ITEM } from '../models/Cart.js';
 import { Conversation } from '../models/Conversation.js';
@@ -50,54 +51,110 @@ export async function cartSummary(userId) {
   return reply(`In your cart:\n${lines.join('\n')}\nTotal: ${rupees(cart.total)}`, { cartLink: true });
 }
 
-// Checks that the change is possible and describes it. Changes nothing.
-export async function proposeChange(userId, tool, { productId, quantity }) {
+const itemCount = (count) => (count === 1 ? '1 item' : `${count} items`);
+
+// One line of the question the customer is asked to confirm.
+function describe({ type, product, quantity, from }) {
+  if (type === 'add') return `Add ${quantity} × ${product.name} (${rupees(product.price)} each)`;
+  if (type === 'update') return `Change ${product.name} from ${from} to ${quantity}`;
+  return `Remove ${product.name}`;
+}
+
+function question(steps, emptied) {
+  if (steps.length === 1) {
+    const [{ type, product, quantity, from }] = steps;
+    if (type === 'add') {
+      return `Add ${quantity} × ${product.name} (${rupees(product.price)} each) to your cart?`;
+    }
+    if (type === 'update') return `Change ${product.name} in your cart from ${from} to ${quantity}?`;
+    return `Remove ${product.name} from your cart?`;
+  }
+  const heading = emptied
+    ? `Empty your cart? All ${steps.length} products will be removed:`
+    : 'Make these changes to your cart?';
+  return [heading, ...steps.map((step) => `• ${describe(step)}`)].join('\n');
+}
+
+// Checks that every change is possible and asks once for all of them. Changes nothing.
+export async function proposeChanges(userId, changes) {
   const cart = await cartService.getCart(userId);
-  // "Remove the watch" most likely means the one already in the cart.
-  const within = tool === 'add_to_cart' ? undefined : cart.items.map((item) => item.productId);
-  const { product, corrected, suggestions } = await resolveProduct(productId, { within });
-  if (!product) return notSure(suggestions);
+  // What the cart would hold, so that later changes are checked against earlier ones.
+  const quantities = new Map(cart.items.map((item) => [item.productId, item.quantity]));
+  const steps = [];
+  const problems = [];
+  const notes = [];
+  const shown = new Map(); // products to show under the reply
+  let emptied = false;
 
-  const line = cart.items.find((item) => item.productId === product.id);
-  const card = { picks: [{ product: product._id }] };
-
-  let type = { add_to_cart: 'add', remove_from_cart: 'remove', update_cart_quantity: 'update' }[tool];
-  if (type === 'update' && quantity === 0) type = 'remove';
-
-  if (type !== 'add' && !line) return reply(`${product.name} is not in your cart.`, card);
-
-  let amount = type === 'add' && quantity === undefined ? 1 : quantity;
-  if (type !== 'remove') {
-    if (!Number.isInteger(amount) || amount < 1) {
-      return reply(`How many ${product.name} would you like? Choose 1 to ${MAX_PER_ITEM}.`, card);
+  for (const { action, productId, quantity } of changes.slice(0, MAX_CHANGES)) {
+    if (action === 'empty') {
+      if (!quantities.size) problems.push('Your cart is already empty.');
+      const inCart = await Product.find({ _id: { $in: [...quantities.keys()] } });
+      for (const product of inCart) steps.push({ type: 'remove', product, quantity: quantities.get(product.id) });
+      emptied = steps.length > 0 && changes.length === 1;
+      quantities.clear();
+      continue;
     }
-    try {
-      cartService.checkStock(product, type === 'add' ? (line?.quantity ?? 0) + amount : amount);
-    } catch (error) {
-      const already = type === 'add' && line ? ` You already have ${line.quantity} in your cart.` : '';
-      return reply(`${error.message}.${already}`, card);
+
+    // "Remove the watch" most likely means the one already in the cart.
+    const within = action === 'add' ? undefined : [...quantities.keys()];
+    const { product, corrected, suggestions } = await resolveProduct(productId, { within });
+    if (!product) {
+      for (const suggestion of suggestions) shown.set(suggestion.id, suggestion);
+      const named = productId ? `"${productId}"` : 'one of these';
+      problems.push(
+        suggestions.length
+          ? `I am not sure what you mean by ${named}. Is it one of the products shown?`
+          : `I could not find a product for ${named}.`
+      );
+      continue;
     }
-  } else {
-    amount = line.quantity;
+    shown.set(product.id, product);
+
+    const current = quantities.get(product.id);
+    const type = action === 'update' && quantity === 0 ? 'remove' : action;
+    if (type !== 'add' && !current) {
+      problems.push(`${product.name} is not in your cart.`);
+      continue;
+    }
+
+    const amount = type === 'add' && quantity === undefined ? 1 : quantity;
+    if (type !== 'remove') {
+      if (!Number.isInteger(amount) || amount < 1) {
+        problems.push(`How many ${product.name} would you like? Choose 1 to ${MAX_PER_ITEM}.`);
+        continue;
+      }
+      try {
+        cartService.checkStock(product, type === 'add' ? (current ?? 0) + amount : amount);
+      } catch (error) {
+        const already = type === 'add' && current ? ` You already have ${current} in your cart.` : '';
+        problems.push(`${error.message}.${already}`);
+        continue;
+      }
+    }
+
+    steps.push({ type, product, quantity: type === 'remove' ? current : amount, from: current });
+    if (type === 'remove') quantities.delete(product.id);
+    else quantities.set(product.id, type === 'add' ? (current ?? 0) + amount : amount);
+    if (corrected) notes.push(understood(productId, product, true).trim());
   }
 
-  const label = {
-    add: `Add ${amount} × ${product.name} (${rupees(product.price)} each) to your cart?`,
-    update: `Change ${product.name} in your cart from ${line?.quantity} to ${amount}?`,
-    remove: `Remove ${product.name} from your cart?`,
-  }[type];
+  const picks = [...shown.values()].map((product) => ({ product: product._id }));
+  if (!steps.length) {
+    return reply(problems.join(' ') || 'What would you like to change in your cart?', { picks });
+  }
 
   const action = {
     id: randomUUID(),
-    type,
-    product: product._id,
-    quantity: amount,
-    label,
+    changes: steps.map(({ type, product, quantity }) => ({ type, product: product._id, quantity })),
+    label: question(steps, emptied),
     createdAt: new Date(),
   };
-  const note = understood(productId, product, corrected);
-  return reply(`${note}Please confirm this change. Your cart stays as it is until you do.`, {
-    ...card,
+  const ask = `Please confirm ${steps.length === 1 ? 'this change' : `these changes to ${itemCount(steps.length)}`}. Your cart stays as it is until you do.`;
+  const left = problems.length ? ` Not included: ${problems.join(' ')}` : '';
+  return reply([...notes, ask].join(' ') + left, {
+    // Emptying a cart needs no product cards: the question already lists them.
+    picks: emptied ? [] : picks,
     actionId: action.id,
     pendingAction: action,
   });
@@ -112,7 +169,7 @@ async function claim(userId, actionId) {
     { returnDocument: 'before' }
   );
   const action = conversation?.pendingAction;
-  if (!action || isExpired(action)) {
+  if (!action?.changes.length || isExpired(action)) {
     throw new AppError(409, 'That change is no longer waiting. Please ask again.');
   }
   return action;
@@ -127,17 +184,10 @@ function addMessage(userId, message) {
 
 export async function confirm(userId, actionId) {
   const action = await claim(userId, actionId);
-  const productId = action.product.toString();
 
   try {
     // Stock and the cart may have changed since the proposal, so cartService checks again.
-    if (action.type === 'add') {
-      await cartService.addItem(userId, { productId, quantity: action.quantity });
-    } else if (action.type === 'update') {
-      await cartService.updateItem(userId, productId, { quantity: action.quantity });
-    } else {
-      await cartService.removeItem(userId, productId);
-    }
+    await cartService.applyChanges(userId, action.changes);
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
     await addMessage(userId, { text: `${error.message}. Your cart was not changed.` });

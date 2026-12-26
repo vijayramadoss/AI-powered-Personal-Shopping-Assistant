@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CART_CHANGES, cartToolDefinitions, readCartArguments } from '../ai/cartTools.js';
+import { cartToolDefinitions, readCartArguments, readCartChanges } from '../ai/cartTools.js';
 import { chatCompletion } from '../ai/client.js';
 import { compareToolDefinition, readCompareArguments } from '../ai/compareTool.js';
 import { answerPrompt, understandPrompt } from '../ai/prompts.js';
@@ -237,13 +237,11 @@ async function answerMessage(userId, history, text) {
     tool_choice: 'auto',
   });
 
-  const changes = message.tool_calls?.filter((c) => CART_CHANGES.includes(c.function?.name)) ?? [];
-  if (changes.length) {
-    const [first] = changes;
-    const args = readCartArguments(first.function.arguments);
-    const answer = await cartActions.proposeChange(userId, first.function.name, args);
-    if (changes.length > 1) answer.text += ' I make one change at a time, so ask for the next one after this.';
-    return answer;
+  // The model may send one list or several calls. Either way, one question is asked.
+  const calls = message.tool_calls?.filter((c) => c.function?.name === 'change_cart') ?? [];
+  if (calls.length) {
+    const changes = calls.flatMap((c) => readCartChanges(c.function.arguments));
+    return cartActions.proposeChanges(userId, changes);
   }
 
   if (message.tool_calls?.some((c) => c.function?.name === 'get_cart')) {

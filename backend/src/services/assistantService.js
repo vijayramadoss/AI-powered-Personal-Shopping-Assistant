@@ -258,7 +258,8 @@ async function answerMessage(userId, history, text) {
   if (ask) return answerFromDocuments(readQuestionArguments(ask.function.arguments), text);
 
   const call = message.tool_calls?.find((c) => c.function?.name === 'search_products');
-  const args = call && readSearchArguments(call.function.arguments, categories);
+  const earlier = history.filter((m) => m.role === 'user').map((m) => m.content);
+  const args = call && readSearchArguments(call.function.arguments, categories, text, earlier);
 
   // A search has nothing to say about a name, so a named product is looked up
   // first. Without this, an unknown name would bring back unrelated products.
@@ -285,6 +286,8 @@ async function answerMessage(userId, history, text) {
   // "kestral" as a brand would otherwise match nothing.
   if (args.brand) args.brand = await correctQuery(args.brand);
   const saved = await getPreferences(userId);
+  // What they said they need it for must be met. Saved interests only affect the order.
+  args.mustUsage = [...args.usage];
   const { criteria, relaxed, used, filterNames = [] } = applyPreferences(args, saved);
   let search = await searchProducts(criteria);
   // A saved budget or category must not leave the customer with nothing.
@@ -298,7 +301,8 @@ async function answerMessage(userId, history, text) {
     return { text: 'I could not find anything like that in the store.', searched, picks: [] };
   }
 
-  const lookingFor = used.length ? { ...args, fromSavedPreferences: used } : args;
+  const { mustUsage, ...asked } = args;
+  const lookingFor = used.length ? { ...asked, fromSavedPreferences: used } : asked;
   const { reply, picks } = await explain(history, text, lookingFor, search);
   const reasons = new Map(picks.map((pick) => [pick.id, pick.reason]));
   const products = await Product.find({ slug: { $in: found.map((item) => item.id) } });
@@ -311,7 +315,8 @@ async function answerMessage(userId, history, text) {
       .filter((item) => idBySlug.has(item.id))
       .map((item) => ({
         product: idBySlug.get(item.id),
-        reason: (reasons.get(item.id) ?? '').slice(0, 500),
+        // How an alternative falls short comes from the store, not from the model.
+        reason: [item.differs, reasons.get(item.id)].filter(Boolean).join(' ').slice(0, 500),
         score: item.matchScore,
         factors: item.scoreParts,
       })),

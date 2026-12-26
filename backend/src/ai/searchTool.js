@@ -5,6 +5,7 @@ import { Category } from '../models/Category.js';
 import { Product } from '../models/Product.js';
 import { rankProducts } from '../services/rankingService.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
+import { productKind } from '../utils/productKind.js';
 
 const MAX_RESULTS = 3;
 const MAX_ALTERNATIVES = 3;
@@ -82,7 +83,11 @@ const argumentsSchema = z.object({
   ignoreSaved: z.boolean().optional().catch(undefined),
 });
 
-export function readSearchArguments(json, categories) {
+// Words that make a message a follow-up to the search before it.
+const FOLLOW_UP = /\b(cheaper|costlier|another|other|similar|else|instead|more)\b/i;
+
+// "earlier" holds the customer's previous messages, oldest first.
+export function readSearchArguments(json, categories, message = '', earlier = []) {
   let raw;
   try {
     raw = JSON.parse(json || '{}');
@@ -90,6 +95,17 @@ export function readSearchArguments(json, categories) {
     raw = {};
   }
   const args = argumentsSchema.catch({}).parse(raw);
+
+  // What the customer wrote decides the kind of product, whatever the model sent.
+  let kind = productKind(message);
+  if (!kind && !args.category && FOLLOW_UP.test(message)) {
+    kind = earlier.map(productKind).filter(Boolean).at(-1);
+  }
+  if (kind) {
+    if (args.category !== kind.category) delete args.type;
+    args.category = kind.category;
+    if (kind.type) args.type = kind.type;
+  }
 
   if (!categories.some((c) => c.slug === args.category)) delete args.category;
   if (args.minPrice && args.maxPrice && args.minPrice > args.maxPrice) delete args.minPrice;
@@ -129,8 +145,45 @@ function find(filter) {
   return Product.find(filter).populate('category');
 }
 
+const rupees = (value) => `₹${value.toLocaleString('en-IN')}`;
+
+// Is the product listed as good for what the customer asked? "budget" is about price.
+function usageTest(uses = []) {
+  const wanted = uses.filter((tag) => tag !== 'budget');
+  return (all) => (product) =>
+    !wanted.length ||
+    (all
+      ? wanted.every((tag) => product.usageTags.includes(tag))
+      : wanted.some((tag) => product.usageTags.includes(tag)));
+}
+
+// Those good for every use asked for; failing that, for at least one.
+function goodFor(products, uses) {
+  const test = usageTest(uses);
+  const every = products.filter(test(true));
+  return every.length ? every : products.filter(test(false));
+}
+
+// How an alternative falls short of what was asked, in plain words.
+function differences(product, { minPrice, maxPrice, brand, minRamGb, minStorageGb, mustUsage = [] }) {
+  const list = [];
+  if (maxPrice && product.price > maxPrice) list.push(`${rupees(product.price - maxPrice)} over your budget`);
+  if (minPrice && product.price < minPrice) list.push(`below ${rupees(minPrice)}`);
+  if (brand && product.brand.toLowerCase() !== brand.toLowerCase()) list.push(`not ${brand}`);
+  if (minRamGb && !(product.specs?.ramGb >= minRamGb)) list.push(`less than ${minRamGb} GB memory`);
+  if (minStorageGb && !(product.specs?.storageGb >= minStorageGb)) {
+    list.push(`less than ${minStorageGb} GB storage`);
+  }
+  if (!goodFor([product], mustUsage).length) {
+    list.push(`not listed as good for ${mustUsage.filter((tag) => tag !== 'budget').join(' or ')}`);
+  }
+  const text = list.join(', ');
+  return text && `${text[0].toUpperCase()}${text.slice(1)}.`;
+}
+
 // Runs the search in the database, then ranks what it found. The model never
-// sees or writes a query, and does not choose the order.
+// sees or writes a query, and does not choose the order. Only products that fit
+// are returned: one or two is a fine answer.
 export async function searchProducts(args) {
   const base = { stock: { $gt: 0 } };
 
@@ -140,6 +193,10 @@ export async function searchProducts(args) {
   } else if (args.savedCategories) {
     const saved = await Category.find({ slug: { $in: args.savedCategories } });
     base.category = { $in: saved.map((c) => c._id) };
+  } else if (!args.type && !args.brand) {
+    // Accessories are shown only when someone asks for them.
+    const accessories = await Category.findOne({ slug: 'accessories' });
+    if (accessories) base.category = { $ne: accessories._id };
   }
   if (args.type) {
     const pattern = new RegExp(args.type, 'i');
@@ -157,7 +214,7 @@ export async function searchProducts(args) {
   if (args.maxPrice) price.$lte = args.maxPrice;
   const budget = Object.keys(price).length ? { price } : {};
 
-  const matches = await find({ ...base, ...must, ...budget });
+  const matches = goodFor(await find({ ...base, ...must, ...budget }), args.mustUsage);
   if (matches.length) {
     // Compare with the whole category, including what was filtered out.
     const catalogue = await find(base.category ? { category: base.category } : {});
@@ -165,16 +222,24 @@ export async function searchProducts(args) {
     return { nothingMatched: false, results: ranked.slice(0, MAX_RESULTS).map(toFacts) };
   }
 
-  // Offer the nearest things instead of a dead end: first drop the price,
-  // then the other requirements.
-  let alternatives = await find({ ...base, ...must });
+  // Offer other products of the same kind instead of a dead end. Ones that suit
+  // the use come first, even if they cost more.
+  const wantsUse = args.mustUsage?.some((tag) => tag !== 'budget');
+  let alternatives = wantsUse ? await find({ ...base, ...must }) : [];
+  alternatives = alternatives.filter((p) => goodFor([p], args.mustUsage).length);
+  if (!alternatives.length) alternatives = await find({ ...base, ...must, ...budget });
+  if (!alternatives.length) alternatives = await find({ ...base, ...must });
   if (!alternatives.length) alternatives = await find({ ...base, ...budget });
   if (!alternatives.length) alternatives = await find(base);
 
+  // Nearest to the price asked for comes first.
   const direction = args.minPrice && !args.maxPrice ? -1 : 1;
   alternatives.sort((a, b) => direction * (a.price - b.price));
   return {
     nothingMatched: true,
-    alternatives: alternatives.slice(0, MAX_ALTERNATIVES).map((product) => toFacts({ product })),
+    alternatives: alternatives.slice(0, MAX_ALTERNATIVES).map((product) => ({
+      ...toFacts({ product }),
+      differs: differences(product, args),
+    })),
   };
 }

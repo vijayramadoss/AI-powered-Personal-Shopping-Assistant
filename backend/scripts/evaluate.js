@@ -121,8 +121,8 @@ async function main() {
           const { answer, seconds } = await ask(testCase, userId, products);
           outcome = { ...mark(testCase, answer, products), seconds };
         } catch (error) {
-          if (error.status === 429 && attempt === 1) {
-            console.log('   Usage limit reached, waiting before trying again.');
+          if ([429, 503].includes(error.status) && attempt < 3) {
+            console.log('   The AI is busy or at its limit, waiting before trying again.');
             await wait(RETRY_AFTER_MS);
           } else {
             outcome = { error: error.message };

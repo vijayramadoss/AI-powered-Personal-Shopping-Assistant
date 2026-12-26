@@ -4,7 +4,7 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
-import { correctQuery, nearestProductIds } from './spellingService.js';
+import { understandTypo } from './typoService.js';
 
 // _id breaks ties, so a product never appears on two pages.
 export const SORTS = {
@@ -163,19 +163,24 @@ async function runSearch(filters, ids) {
   };
 }
 
-// If nothing matches as typed, the spelling is corrected. Failing that, the
-// nearest names are shown. The answer says which happened.
+// If nothing matches as typed, the AI model reads the words: first as a spelling
+// to correct, then as the products meant. The answer says which happened.
 export async function listProducts(filters) {
   const exact = await runSearch(filters);
   if (exact.total || !filters.q) return exact;
 
-  const corrected = await correctQuery(filters.q);
-  if (corrected.toLowerCase() !== filters.q.toLowerCase()) {
+  // The words may be fine and the filters the reason nothing is shown.
+  const conditions = await searchConditions(filters.q);
+  if (conditions.length && (await Product.exists({ $and: conditions }))) return exact;
+
+  const products = await Product.find().populate('category');
+  const { correctedQuery: corrected, ids: slugs } = await understandTypo(filters.q, products);
+  if (corrected && corrected.toLowerCase() !== filters.q.toLowerCase()) {
     const result = await runSearch({ ...filters, q: corrected });
     if (result.total) return { ...result, correctedQuery: corrected };
   }
 
-  const ids = await nearestProductIds(filters.q);
+  const ids = products.filter((p) => slugs.includes(p.slug)).map((p) => p._id);
   if (ids.length) {
     const result = await runSearch({ ...filters, q: undefined }, ids);
     if (result.total) return { ...result, nearest: true };

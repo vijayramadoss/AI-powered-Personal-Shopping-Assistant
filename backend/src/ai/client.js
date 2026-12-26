@@ -9,7 +9,11 @@ const TIMEOUT_MS = 13_000;
 
 const UNAVAILABLE = 'The assistant is not available right now. You can still browse and search the store.';
 
-async function post(path, body) {
+// "Busy" answers usually pass within a moment, so they are tried once more.
+const BUSY = [500, 502, 503];
+const RETRY_AFTER_MS = 1500;
+
+async function post(path, body, attempt = 1) {
   const { apiKey, baseUrl } = env.ai;
   if (!apiKey) {
     throw new AppError(503, 'The assistant is not set up yet. Add AI_API_KEY to backend/.env.');
@@ -32,6 +36,10 @@ async function post(path, body) {
     // The details are for the developer's terminal, never for the customer.
     const details = await response.text().catch(() => '');
     console.error(`AI provider answered ${response.status}: ${details.slice(0, 500)}`);
+    if (attempt === 1 && BUSY.includes(response.status)) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+      return post(path, body, 2);
+    }
     if (response.status === 429) {
       throw new AppError(429, 'The assistant has reached its usage limit. Please try again later.');
     }

@@ -41,7 +41,7 @@ export function searchToolDefinition(categories) {
           category: { type: 'string', enum: categories.map((c) => c.slug) },
           minPrice: { type: 'integer', description: 'Lowest price in rupees' },
           maxPrice: { type: 'integer', description: 'Budget: highest price in rupees' },
-          brand: { type: 'string', description: 'Only if the customer asked for a brand' },
+          brand: { type: 'string', description: 'Only if the customer asked for a brand. Spell it correctly.' },
           need: {
             type: 'string',
             description:

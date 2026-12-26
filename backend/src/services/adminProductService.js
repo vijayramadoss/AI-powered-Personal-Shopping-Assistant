@@ -8,7 +8,7 @@ import { AppError } from '../utils/AppError.js';
 import { escapeRegex } from '../utils/escapeRegex.js';
 import { slugify } from '../utils/slugify.js';
 import { refreshProductIndex } from './knowledgeService.js';
-import { correctQuery, nearestProductIds } from './spellingService.js';
+import { understandTypo } from './typoService.js';
 
 const PAGE_SIZE = 20;
 const PLACEHOLDER_IMAGE = '/products/placeholder.svg';
@@ -45,17 +45,18 @@ function nameFilter(q) {
   return { $or: [{ name: pattern }, { brand: pattern }] };
 }
 
-// Like the store's search, a misspelling is corrected, or the nearest names shown.
+// Like the store's search, the AI model reads a misspelling.
 async function findFilter(q) {
   if (!q) return { filter: {} };
   const exact = nameFilter(q);
   if (await Product.exists(exact)) return { filter: exact };
 
-  const corrected = await correctQuery(q);
-  if (corrected !== q && (await Product.exists(nameFilter(corrected)))) {
+  const products = await Product.find().populate('category');
+  const { correctedQuery: corrected, ids: slugs } = await understandTypo(q, products);
+  if (corrected && corrected !== q && (await Product.exists(nameFilter(corrected)))) {
     return { filter: nameFilter(corrected), correctedQuery: corrected };
   }
-  const ids = await nearestProductIds(q);
+  const ids = products.filter((p) => slugs.includes(p.slug)).map((p) => p._id);
   return ids.length ? { filter: { _id: { $in: ids } }, nearest: true } : { filter: exact };
 }
 

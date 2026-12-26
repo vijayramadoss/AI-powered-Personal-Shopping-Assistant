@@ -17,8 +17,7 @@ import * as cartService from './cartService.js';
 import { explainComparison } from './compareService.js';
 import { answerQuestion } from './knowledgeService.js';
 import { getPreferences } from './preferenceService.js';
-import { findMention, resolveProduct } from './productMatchService.js';
-import { correctQuery } from './spellingService.js';
+import { resolveProduct } from './productMatchService.js';
 
 const STORED_MESSAGES = 40;
 const SENT_MESSAGES = 8; // earlier messages the model sees
@@ -294,7 +293,7 @@ export async function answerMessage(userId, history, text) {
   // A search has nothing to say about a name, so a named product is looked up
   // first. Without this, an unknown name would bring back unrelated products.
   const bare = !args || !describesSomething(args);
-  const typed = args?.productName ?? (bare ? await findMention(text) : null);
+  const typed = args?.productName;
   if (typed) {
     const named = await answerNamed(typed, text);
     // With other things to search by, a doubtful name is not worth a question.
@@ -313,8 +312,6 @@ export async function answerMessage(userId, history, text) {
     return { text: reply, searched: '', picks: [] };
   }
 
-  // "kestral" as a brand would otherwise match nothing.
-  if (args.brand) args.brand = await correctQuery(args.brand);
   const below = cheaperThan(text, history);
   if (below && !(args.maxPrice < below)) args.maxPrice = below - 1;
   const uses = args.usage.filter((tag) => tag !== 'budget');

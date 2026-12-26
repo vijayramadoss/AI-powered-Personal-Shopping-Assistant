@@ -141,6 +141,26 @@ export const cases = [
     products: { include: ['apple-iphone-17', 'google-pixel-9a'] },
   },
 
+  // Typing mistakes, read by the model
+  {
+    name: 'Typo: badly spelled product',
+    message: 'add amazfit trx wach to my cart',
+    tool: 'change_cart',
+    changes: [['add', 'amazfit-t-rex-3', 1]],
+  },
+  {
+    name: 'Typo: question with mistakes',
+    message: 'whats in teh box of the vivobok 15',
+    tool: LOOKUP,
+    products: { include: ['asus-vivobook-15'] },
+  },
+  {
+    name: 'Typo: request with mistakes',
+    message: 'sugest hedphones for studdy under 5000',
+    tool: 'search_products',
+    products: { category: 'headphones', maxPrice: 5000 },
+  },
+
   // Questions answered from documents
   {
     name: 'Return policy',

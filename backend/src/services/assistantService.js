@@ -10,6 +10,7 @@ import { Category } from '../models/Category.js';
 import { Conversation } from '../models/Conversation.js';
 import { Product } from '../models/Product.js';
 import { AppError } from '../utils/AppError.js';
+import { asksToAdd } from '../utils/asksToAdd.js';
 import { cheaperThan } from '../utils/cheaperThan.js';
 import { applyPreferences } from './applyPreferences.js';
 import * as cartActions from './cartActionService.js';
@@ -251,20 +252,31 @@ export async function answerMessage(userId, history, text) {
   const categories = await Category.find().sort({ sortOrder: 1 });
   // Names let the model recognise a product even when it is typed wrongly.
   const catalogue = await Product.find({}, 'name slug').limit(150);
-  const message = await chatCompletion({
+  const request = {
     messages: [
       { role: 'system', content: understandPrompt(categories, cart.items, catalogue) },
       ...history,
       { role: 'user', content: text },
     ],
+    tool_choice: 'auto',
+  };
+  let message = await chatCompletion({
+    ...request,
     tools: [
       searchToolDefinition(categories),
       compareToolDefinition,
       questionToolDefinition,
       ...cartToolDefinitions,
     ],
-    tool_choice: 'auto',
   });
+
+  // A small model sometimes searches when asked to add something. It is asked
+  // once more with only the cart tools to choose from.
+  const wentSearching = message.tool_calls?.some((c) => c.function?.name === 'search_products');
+  if (wentSearching && asksToAdd(text)) {
+    const again = await chatCompletion({ ...request, tools: cartToolDefinitions });
+    if (again.tool_calls?.length) message = again;
+  }
 
   // The model may send one list or several calls. Either way, one question is asked.
   const calls = message.tool_calls?.filter((c) => c.function?.name === 'change_cart') ?? [];

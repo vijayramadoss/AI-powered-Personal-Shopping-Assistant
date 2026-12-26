@@ -60,7 +60,9 @@ async function ask(testCase, userId, products) {
 }
 
 function mark(testCase, answer, products) {
-  const used = calls[0]?.message.tool_calls?.[0]?.function?.name ?? 'none';
+  // If the assistant had to ask the model twice, the second choice is what counts.
+  const choice = calls.filter((c) => c.sent.tools).at(-1);
+  const used = choice?.message.tool_calls?.[0]?.function?.name ?? 'none';
   const shown = answer.picks.map((pick) => products.byId.get(String(pick.product))).filter(Boolean);
   const changes = (answer.pendingAction?.changes ?? []).map((c) => [
     c.type,
